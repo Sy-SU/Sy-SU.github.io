@@ -66,6 +66,8 @@ jobs:
         run: python board/scripts/update.py "$BOARD_ACTION"
       - name: Save public snapshots and encrypted backup
         id: commit
+        env:
+          BOARD_ACTION: ${{ inputs.action || 'update' }}
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
@@ -79,7 +81,7 @@ jobs:
             git add -- board/archives/storage-check.json
           fi
           if ! git diff --cached --quiet; then
-            git commit -m "Update archived scoreboard (${{ inputs.action || 'update' }})"
+            git commit -m "Update archived scoreboard ($BOARD_ACTION)"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
