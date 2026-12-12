@@ -139,9 +139,10 @@ def school_rules(snapshot, slug):
     contest["medal"] = {"all": {"gold": 5, "silver": 10, "bronze": 15}}
     group = contest["group"]
     old = stars[slug]
-    group["unofficial"] = group.pop(old)
+    del group[old]
+    group["unofficial"] = "打星选手"
     if slug == "2025hzaupc":
-        group.update(unofficial="打星选手", participants="正式选手")
+        group["participants"] = "正式选手"
     for team in snapshot["teams"]:
         team["group"] = ["unofficial" if g == old else g for g in team["group"]]
 

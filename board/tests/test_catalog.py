@@ -31,6 +31,10 @@ class ContestCatalogTests(unittest.TestCase):
                 self.assertEqual(len(starred), 1)
                 if slug == "2025hzaupc":
                     self.assertEqual(contest["group"], {"unofficial": "打星选手", "participants": "正式选手"})
+                else:
+                    self.assertEqual(contest["group"], {
+                        "external": "校外选手", "internal": "校内选手", "unofficial": "打星选手",
+                    })
                 solved = {(s["team_id"], s["problem_id"]) for s in runs if s["status"] == "ACCEPTED"}
                 self.assertEqual((len(teams), len(runs), len(solved)), totals)
                 self.assertEqual({t["id"] for t in teams}, {s["team_id"] for s in runs})
