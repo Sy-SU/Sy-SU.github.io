@@ -1,1 +1,2 @@
 #app > header.header + main { margin-top: 0; }
+.dark img[src$="/OPENAI.svg"] { filter: invert(1); }

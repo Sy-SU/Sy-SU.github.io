@@ -6,7 +6,17 @@
 |---|---|
 | [2026 武汉地区联合程序设计新生赛](https://sy-su.github.io/board/2026whfpc/) | DOMjudge `dj-1`。用 Actions 手动拉取和发布 |
 | [华中农业大学第十五届程序设计竞赛](https://sy-su.github.io/board/2026hzaupc/) | [Gym 106456](https://codeforces.com/gym/106456/standings)，91 支队伍，1635 条提交 |
+| ["智创未来杯" 2025 武汉地区联合新生赛](https://sy-su.github.io/board/2025whfpc/) | 终榜 PDF，368 人、13 题，仅展示最终排名 |
 | [华中农业大学第十四届程序设计竞赛](https://sy-su.github.io/board/2025hzaupc/) | [Gym 105838](https://codeforces.com/gym/105838/standings)，88 支队伍，1572 条提交 |
+| [2024年“核桃杯”武汉地区ACM萌新赛](https://sy-su.github.io/board/2024whfpc/) | [Gym 105434](https://codeforces.com/gym/105434)，361 人、14 题、6500 条现场提交 |
+
+## 两届武汉历史榜
+
+- 2024 年 10 月 19 日 12:00 至 17:10（北京时间）。从 Codeforces 的现场导入记录提取提交，按实际延长的赛程保留最后 184 笔。排除练习、普通虚拟参赛和时间为 99999 秒的占位记录。使用终榜题色和晋级表分组，新生组 200 人、萌新组 160 人、迷城骇兔 1 人。
+- 2024 年的 360 名普通选手按提交重算后，过题数和罚时均与 PDF 一致。特殊组「人类心智的荣耀」的 PDF 题格时间与 Gym 一致，PDF 总罚时为 505，按题格和标准罚时重算为 1585。外榜保留 Gym 原始提交，按 1585 分钟排名。
+- 2025 年 12 月 20 日 12:00 至 17:00（北京时间）。按 PDF 终榜的顺序、并列名次、颜色和分组提取数据，参考报名表核对姓名和学校。377 行中过滤 9 行无提交记录，保留新生组 270 人、萌新组 83 人、打星组 15 人。其中 19 人零过题。共 1001 次通过、3459 次未通过。
+- 2025 年快照设置 `standings_only: true`，`submissions` 为空。各队的 `standing.cells` 按题目顺序保存尝试次数、通过分钟和首过标识，空白格为 null。构建时核验各行的解题数和罚时。`web/final-table.js` 把这些汇总信息交给 XCPCIO 原生排名组件，保留分组与筛选，关闭逐次提交、回放和依赖时间线的功能。
+- 武汉三届在目录中共用 WHFPC 标志。校徽通过组织 ID 复用本地资源。原始报名表、证件号码、联系方式和考点不得进入公开仓库或部署包。
 
 ## 更新武汉新生赛
 
@@ -24,7 +34,7 @@
 - 两届华农校赛按全场非打星选手的顺序各发 5 金、10 银、15 铜。第十四届的 `observers` 与第十五届的 `guest` 映射到 XCPCIO 原生 `unofficial` 分组。第十四届显示「正式选手」和「打星选手」。分组查看保留同一时间点全场的奖牌归属，打星选手保留总榜名次，无奖牌。
 - 校徽通过 XCPCIO 原生 `organizations[].logo.url` 显示。已有透明底的 PNG 保持原样。白底校徽通过 SVG 裁去外侧纸面，保留徽内白色文字。两届校赛华中科技大学均使用第十四届 PDF 的椭圆版。仓库中的原图不变。
 - 目录将武汉新生赛标志和校徽放在等宽栏内，单场比赛保留完整横幅。两届校赛使用与 [XCPCIO 上海站正式组](https://board.xcpcio.com/icpc/51st/shanghai?group=official) 相同的原生奖牌配色。
-- 三场公开快照都没有编程语言数据。`contest_state.py` 中的 `apply_statistics_tabs` 移除「语言」标签和单题的语言图表，旧的 `?type=statistics&tab=languages` 链接会打开概览。若以后引入有语言数据的比赛，可按场次启用这项统计。
+- 公开快照都没有编程语言数据。`contest_state.py` 中的 `apply_statistics_tabs` 移除「语言」标签和单题的语言图表。支持统计的比赛会将旧的 `?type=statistics&tab=languages` 链接转到概览。若以后引入有语言数据的比赛，可按场次启用这项统计。
 
 - `board/data/` 存武汉新生赛公开快照与图片，`board/archives/final.enc.json` 是未来可选的加密备份。只有 manifest 指定的公开快照可以进入站点。`board/logos/` 存本场学校校徽。
 - `board/history/<目录名>.json` 存已公开的华农比赛终榜，`board/history/<目录名>/logos/` 存当届 PDF 原始校徽。新增数据必须复核来源、比赛 ID、时间、分组、每题颜色、学校、团队、得分和罚时，再在 `contests.json` 写入文件 SHA-256。原始 PDF、私有导出、未核实的数据不要提交。

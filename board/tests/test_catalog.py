@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 BOARD = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BOARD / "scripts"))
-from build import build_site, prepare_history
+from build import build_site, prepare_history, validate_final_table
 from archive_lib import digest
 
 
@@ -41,6 +41,40 @@ class ContestCatalogTests(unittest.TestCase):
                 logos = BOARD / "history" / slug / "logos"
                 self.assertEqual({t["organization_id"] for t in teams}, {f.stem for f in logos.glob("*.jpeg")})
 
+    def test_wuhan_replay_includes_extension_not_placeholders(self):
+        data = json.loads((BOARD / "history/2024whfpc.json").read_bytes())
+        runs, teams = data["submissions"], data["teams"]
+        self.assertEqual((len(teams), len(runs)), (361, 6500))
+        self.assertEqual(len({r["id"] for r in runs}), len(runs))
+        self.assertEqual({t["id"] for t in teams}, {s["team_id"] for s in runs})
+        self.assertEqual(sum(s["timestamp"] >= 18000 for s in runs), 184)
+        self.assertTrue(all(0 <= s["timestamp"] < 18600 for s in runs))
+        self.assertEqual(sum(s["status"] == "ACCEPTED" for s in runs), 1812)
+        self.assertEqual(data["contest"]["end_time"] - data["contest"]["start_time"], 18600)
+
+    def test_wuhan_final_only_matches_pdf(self):
+        data = json.loads((BOARD / "history/2025whfpc.json").read_bytes())
+        validate_final_table(data)
+        self.assertEqual(data["submissions"], [])
+        rows = [t["standing"] for t in data["teams"]]
+        self.assertEqual(len(rows), 368)
+        self.assertEqual(sum(not row["solved"] for row in rows), 19)
+        cells = list(zip(*(r["cells"] for r in rows)))
+        self.assertEqual([sum(c is not None and c["minute"] is not None for c in col) for col in cells],
+                         [172, 143, 46, 1, 57, 84, 109, 26, 2, 5, 1, 349, 6])
+        self.assertEqual([sum(c["attempts"] - int(c["minute"] is not None) for c in col if c) for col in cells],
+                         [525, 486, 611, 36, 315, 817, 156, 92, 22, 21, 12, 313, 53])
+        for col in cells:
+            self.assertEqual([c["minute"] for c in col if c and c["first"]],
+                             [min(c["minute"] for c in col if c and c["minute"] is not None)])
+        rows[0]["penalty"] += 1
+        with self.assertRaises(ValueError):
+            validate_final_table(data)
+        rows[0]["penalty"] -= 1
+        data["teams"][0]["email"] = "unreviewed"
+        with self.assertRaises(ValueError):
+            validate_final_table(data)
+
     def test_history_requires_reviewed_checksum(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):
             prepare_history(BOARD, Path(tmp), "2026hzaupc", "wrong", "/board/2026hzaupc/")
@@ -49,17 +83,18 @@ class ContestCatalogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "board"
             paths = []
-            def fake_render(dest, package, base, title):
+            def fake_render(dest, package, base, title, **kwargs):
                 paths.append(base)
                 dest.mkdir(parents=True)
                 (dest / "index.html").write_text(title)
             with patch("build.download", return_value=b"offline"), patch("build.render_app", side_effect=fake_render):
                 build_site(BOARD, output)
-            self.assertEqual(set(paths), {"/board/", "/board/2026whfpc/", "/board/2025hzaupc/", "/board/2026hzaupc/"})
+            slugs = {"2026whfpc", "2025whfpc", "2024whfpc", "2025hzaupc", "2026hzaupc"}
+            self.assertEqual(set(paths), {"/board/"} | {f"/board/{s}/" for s in slugs})
             self.assertNotIn("location.replace", (output / "index.html").read_text())
             index = json.loads((output / "data/index/contest_list.json").read_bytes())
-            self.assertEqual({e["board_link"] for e in index},
-                             {"/2026/2026whfpc", "/2026/2026hzaupc", "/2025/2025hzaupc"})
+            self.assertEqual({e["board_link"] for e in index}, {f"/{s[:4]}/{s}" for s in slugs})
+            self.assertEqual(len({e["config"]["logo"]["url"] for e in index if e["board_link"].endswith("whfpc")}), 1)
             for entry in index:
                 _, year, slug = entry["board_link"].split("/")
                 self.assertEqual((output / year / "index.html").read_bytes(), (output / "index.html").read_bytes())

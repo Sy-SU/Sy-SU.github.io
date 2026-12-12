@@ -1,6 +1,12 @@
 (() => {
   const {base, manifest} = window.BOARD_ARCHIVE;
   const url = new URL(location.href);
+  if (window.BOARD_ARCHIVE.standingsOnly) {
+    for (const key of ['type', 'tab', 'progress-ratio', 'replay-start-time', 'battle-of-giants']) {
+      url.searchParams.delete(key);
+    }
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }
   const oldStarGroup = { '2025hzaupc': 'observers', '2026hzaupc': 'guest' }[manifest.contest_id];
   if (oldStarGroup && url.searchParams.get('group') === oldStarGroup) {
     url.searchParams.set('group', 'unofficial');

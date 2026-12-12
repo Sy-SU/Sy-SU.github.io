@@ -1,6 +1,7 @@
 """Adapt the pinned XCPCIO 0.104.1 display to our DOMjudge scoreboard."""
 
 import re
+from pathlib import Path
 
 
 def patch_module(output, name, edits):
@@ -98,7 +99,39 @@ def apply_submission_time(output):
     path.write_text(code, encoding="utf-8")
 
 
-def apply_contest_state(output):
+def apply_final_table(output):
+    # Leave the replayable builds unchanged. In the final-only build use
+    # XCPCIO's own scoring, grouping, standings rows and summary components.
+    rank = "rank-CemlLGHo.js"
+    patch_module(output, rank, [
+        ("let t=new b;t.id=e.id??e.team_id", "let t=new b;t.standing=e.standing;t.id=e.id??e.team_id"),
+        ("isEqualRank(e){return this.solvedProblemNum",
+         "isEqualRank(e){if(this.standing)return this.standing.place===e.standing.place;return this.solvedProblemNum"),
+        ("this.teams.forEach(e=>e.calcSolvedData(this.contest.options)),this.teams.sort(b.compare),"
+         "this.buildTeamRank(),this.buildOrgRank()", "applyFinalTable(this),this.buildOrgRank()"),
+    ])
+    path = output / "assets" / rank
+    helper = Path(__file__).resolve().parents[1] / "web/final-table.js"
+    path.write_text(helper.read_text() + "\n" + path.read_text())
+    patch_module(output, "Board-CK5r23hm.js", [
+        (',{title:`type_menu.submissions`,keyword:`submissions`},{title:`type_menu.statistics`,keyword:`statistics`},'
+         '{title:`type_menu.utility`,keyword:`utility`}', ''),
+        (',{title:`type_menu.options`,keyword:`options`,isModal:!0}', ''),
+        ('"need-scroll":!0,rank:h(F)', '"need-scroll":!1,rank:h(F)'),
+        ("isCompactLayout:{type:Boolean},readonly:{type:Boolean},enableOrgModal:",
+         "isCompactLayout:{type:Boolean},readonly:{type:Boolean,default:true},enableOrgModal:"),
+        ("return e.firstSolveSubmissions.length===0?`Null`:`${e.firstSolveSubmissions[0].timestampToMinute}`",
+         'return e.firstMinute??"—"'),
+        ("return e.lastSolveSubmissions.length===0?`Null`:`${e.lastSolveSubmissions[0].timestampToMinute}`",
+         'return e.lastMinute??"—"'),
+        *[(props + 'function r(){n.value=!1}', props + 'function r(){}') for props in (
+            '__name:`TeamProblemBlock`,props:{rank:null,team:null,p:null},setup(e){let t=e,n=z(!0);',
+            '__name:`ProblemBlock`,props:{rank:null,problem:null},setup(e){let t=e,n=z(!0);',
+        )],
+    ])
+
+
+def apply_contest_state(output, *, standings_only=False):
     module = output / "assets/TheInput-B_3nExdb.js"
     source = module.read_text(encoding="utf-8")
     original = "t.isSameOrAfter(this.getEndTime())?gi.FINISHED:"
@@ -113,11 +146,14 @@ def apply_contest_state(output):
     apply_static_navigation(output)
     apply_school_medals(output)
     apply_statistics_tabs(output)
+    if standings_only:
+        apply_final_table(output)
 
     # All module imports, including Vite's lazy preload map, must resolve to
     # the same release even when an edge still has the upstream bundles cached.
     assets = sorted((output / "assets").glob("*.js"))
-    names = {p.name: p.stem + ".archive5.js" for p in assets}
+    suffix = ".final1.js" if standings_only else ".archive5.js"
+    names = {p.name: p.stem + suffix for p in assets}
     references = re.compile("|".join(re.escape(name) for name in names))
     for path in [*assets, *output.glob("*.html"), *output.glob("*.js")]:
         text = path.read_text(encoding="utf-8")

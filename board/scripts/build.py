@@ -49,7 +49,8 @@ def build(board, output, package=None, *, public_base=None, logos=None, home=Non
         refresh(board)
     manifest = json.loads((board / "data/manifest.json").read_text())
     raw = package if isinstance(package, bytes) else (Path(package).read_bytes() if package else download(PACKAGE_URL))
-    render_app(output, raw, base, config["contest_name"] + " · 历史榜单")
+    standings_only = config.get("standings_only", False)
+    render_app(output, raw, base, config["contest_name"] + " · 历史榜单", standings_only=standings_only)
     for variant in ("frozen", "final"):
         item = manifest.get(variant)
         if not item:
@@ -80,12 +81,16 @@ def build(board, output, package=None, *, public_base=None, logos=None, home=Non
     (output / "data/manifest.json").write_bytes(dumps(manifest))
     (output / "archive.css").write_bytes((board / "web/archive.css").read_bytes())
     runtime = {"base": base, "home": home or base, "manifest": manifest}
+    if standings_only:
+        runtime["standingsOnly"] = True
+        with (output / "archive.css").open("a") as style:
+            style.write("table.standings [cursor-pointer] { cursor: default; }\n")
     (output / "runtime-config.js").write_text("window.BOARD_ARCHIVE="+json.dumps(runtime,ensure_ascii=False)+";\n"+
                                                (board / "web/runtime.js").read_text())
     print("Built official XCPCIO archive at", output, "with", [v for v in ("frozen", "final") if manifest.get(v)])
 
 
-def render_app(output, raw, base, title):
+def render_app(output, raw, base, title, *, standings_only=False):
     if not base.startswith("/") or not base.endswith("/") or ".." in base:
         raise ValueError("Invalid Pages base path")
     if base64.b64encode(hashlib.sha512(raw).digest()).decode() != INTEGRITY:
@@ -109,7 +114,7 @@ def render_app(output, raw, base, title):
             target = output / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.extractfile(entry).read())
-    apply_contest_state(output)
+    apply_contest_state(output, standings_only=standings_only)
     for path in output.rglob("*"):
         if path.suffix not in (".html", ".js", ".css"):
             continue
@@ -141,6 +146,48 @@ def school_rules(snapshot, slug):
         team["group"] = ["unofficial" if g == old else g for g in team["group"]]
 
 
+def validate_final_table(snapshot):
+    """Accept only public fields and independently verify each printed score."""
+    contest = snapshot["contest"]
+    if (set(snapshot) != {"contest", "teams", "submissions", "standings_only"}
+            or snapshot["standings_only"] is not True or snapshot["submissions"] != []
+            or project(snapshot)["contest"] != contest):
+        raise ValueError("Invalid final-only contest")
+    orgs = {o["id"] for o in contest["organizations"]}
+    duration = contest["end_time"] - contest["start_time"]
+    last_id, last_score, last_place = "", None, 0
+    for index, team in enumerate(snapshot["teams"], 1):
+        if (set(team) != {"id", "name", "group", "organization_id", "standing"}
+                or team["organization_id"] not in orgs or not team["group"]
+                or not set(team["group"]) <= set(contest["group"]) or team["id"] <= last_id):
+            raise ValueError("Invalid team in final table")
+        result = team["standing"]
+        cells = result["cells"]
+        if (set(result) != {"place", "solved", "penalty", "cells"} or not any(cells)
+                or len(cells) != len(contest["problems"])):
+            raise ValueError("Incomplete row in final table")
+        solved = penalty = 0
+        for cell in cells:
+            if cell is None:
+                continue
+            if (set(cell) != {"attempts", "minute", "first"} or type(cell["first"]) is not bool
+                    or type(cell["attempts"]) is not int or cell["attempts"] < 1):
+                raise ValueError("Invalid attempt count")
+            minute = cell["minute"]
+            if minute is None and not cell["first"]:
+                continue
+            if type(minute) is not int or not 0 <= minute * 60 < duration:
+                raise ValueError("Invalid solve minute")
+            solved += 1
+            penalty += minute + (cell["attempts"] - 1) * contest["penalty"] // 60
+        score = (-solved, penalty)
+        if ((solved, penalty) != (result["solved"], result["penalty"])
+                or (last_score is not None and score < last_score)
+                or (result["place"] != index and not (last_score == score and result["place"] == last_place))):
+            raise ValueError("Final standings do not match the printed result")
+        last_score, last_place, last_id = score, result["place"], team["id"]
+
+
 def prepare_history(board, folder, slug, checksum, base):
     """Build from a reviewed public all-in-one file. Never copy raw exports."""
     raw = (board / "history" / (slug + ".json")).read_bytes()
@@ -148,15 +195,23 @@ def prepare_history(board, folder, slug, checksum, base):
         raise ValueError(f"Unreviewed historical snapshot: {slug}")
     snapshot = json.loads(raw)
     contest = snapshot["contest"]
-    if project(snapshot) != snapshot or contest["freeze_time"] != contest["end_time"] or contest["end_time"] > time.time():
+    standings_only = snapshot.get("standings_only", False)
+    if standings_only:
+        validate_final_table(snapshot)
+    elif project(snapshot) != snapshot:
+        raise ValueError(f"Unexpected historical fields: {slug}")
+    if contest["freeze_time"] != contest["end_time"] or contest["end_time"] > time.time():
         raise ValueError(f"Expected a finished public contest: {slug}")
     if not snapshot["teams"] or not contest["problems"] or any(s["status"] == "PENDING" for s in snapshot["submissions"]):
         raise ValueError(f"Incomplete historical snapshot: {slug}")
     if any(k in contest for k in ("banner", "logo")):
         raise ValueError("Historical images must be reviewed and localized first")
     school_rules(snapshot, slug)
-    raw = dumps(snapshot)
     config = {"base_path": base, "contest_name": contest["contest_name"], "contest_id": slug}
+    if standings_only:
+        config["standings_only"] = True
+        contest["status_time_display"] = {"correct": True, "pending": False, "incorrect": False}
+    raw = dumps(snapshot)
     manifest = {"format": "xcpcio-pages-v1", "contest_id": slug, "frozen": None,
                 "final": {"file": "final.json", "sha256": digest(raw)}}
     (folder / "data").mkdir(parents=True)
@@ -186,16 +241,18 @@ def badge(file):
     x, y, rx, ry = bounds.get(file.stem, (50, 50, 49.7, 49.7))
     shape = f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}"/>'
     effect = ""
-    if file.stem in {"COI", "DEEPSEEK", "WHXY"}:
+    if file.stem in {"COI", "DEEPSEEK", "WHXY", "OPENAI"}:
         # Non-round marks. Suppress paper at the edge and on the open field.
         shape = '<rect x="0.6" y="0.8" width="98.8" height="98.6" rx="2"/>'
         effect = 'filter="url(#paper)"'
+    # The 2025 special entry was printed over the yellow guest-row background.
+    alpha = "-1 -1 0 1.5 0" if file.stem == "OPENAI" else "-1.4 -1.4 -1.4 4.0 0"
     data = base64.b64encode(file.read_bytes()).decode()
     return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
     width="200" height="200" viewBox="0 0 100 100">
   <defs>
     <filter id="paper" color-interpolation-filters="sRGB">
-      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -1.4 -1.4 -1.4 4.0 0"/>
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  {alpha}"/>
     </filter>
     <clipPath id="field">{shape}</clipPath>
   </defs>
@@ -244,6 +301,12 @@ def build_index(board, staged, root, default, slugs):
         # Year pages must survive a direct visit or a reload on GitHub Pages.
         (staged / year).mkdir(exist_ok=True)
         shutil.copyfile(staged / "index.html", staged / year / "index.html")
+    whfpc = next((entry["config"].get("logo") for entry in entries
+                  if entry["board_link"].endswith("/2026whfpc")), None)
+    if whfpc:
+        for entry in entries:
+            if entry["board_link"].endswith("whfpc"):
+                entry["config"]["logo"] = whfpc
     index = staged / "data/index"
     index.mkdir(parents=True, exist_ok=True)
     (index / "contest_list.json").write_bytes(dumps(entries))
@@ -276,6 +339,8 @@ def build_site(board, output, package=None):
             oval = board / "history/2025hzaupc/logos/HUST.jpeg" if slug == "2026hzaupc" else None
             local = copy_logos(board / "history" / slug / "logos", staged / "logos" / slug,
                                root + "logos/" + slug + "/", oval=oval)
+            if slug.endswith("whfpc"):
+                local = {**logos, **local}
             build(folder, staged / slug, raw, logos=local, home=root)
         build_index(board, staged, root, default, [default, *history])
         output.parent.mkdir(parents=True, exist_ok=True)
