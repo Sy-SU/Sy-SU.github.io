@@ -1,6 +1,6 @@
 # XCPCIO 多场静态外榜
 
-三个入口共用官方 `@xcpcio/board-app@0.104.1`。选手打开页面时只读取 GitHub Pages 静态文件。旧地址 [`/board/`](https://sy-su.github.io/board/) 跳转至武汉新生赛，保留提交列表、封榜历史等参数和 URL 片段。
+[`/board/`](https://sy-su.github.io/board/) 使用官方 `@xcpcio/board-app@0.104.1` 的 [ContestIndexView](https://github.com/xcpcio/xcpcio/blob/v0.104.1/packages/apps/board/src/components/ContestIndexView.vue)，可搜索比赛、按年份浏览。各榜右上角气球和页脚 Home 返回目录。旧的 `/board/?type=submissions`、`?version=frozen` 等带比赛参数的链接仍转到武汉新生赛，保留查询参数和 URL 片段。访客只读取 GitHub Pages 静态文件。
 
 | 比赛 | 数据与维护 |
 |---|---|
@@ -19,7 +19,10 @@
 
 ## 数据与构建
 
-`board/config.json` 的 `base_path=/board/` 是整个栏目和旧归档的前缀。`board/contests.json` 记录默认目录与审核通过的历史快照 SHA-256。`board/scripts/build.py` 逐场生成独立配置、资源和清单。渲染时只在构建副本中加入校徽 URL、重定位横幅并重算展示文件的哈希，保留原始 `source_sha256` 与密文绑定。校徽通过 XCPCIO 原生 `organizations[].logo.url` 显示。
+`board/config.json` 的 `base_path=/board/` 是整个栏目和旧归档的前缀。`board/contests.json` 记录默认目录与审核通过的历史快照 SHA-256。`board/scripts/build.py` 逐场生成独立配置、资源和清单，再从已发布的展示文件生成 `data/index/contest_list.json`。年份目录只用于浏览，比赛永久地址为 `/board/<目录名>/`。展示副本重算哈希，保留源快照及 `source_sha256` 与密文的绑定。
+
+- 两届华农校赛按全场非打星选手的顺序各发 5 金、10 银、15 铜。第十四届的 `observers` 与第十五届的 `guest` 映射到 XCPCIO 原生 `unofficial` 分组。第十四届显示「正式选手」和「打星选手」。分组查看保留同一时间点全场的奖牌归属，打星选手保留总榜名次，无奖牌。
+- 校徽通过 XCPCIO 原生 `organizations[].logo.url` 显示。已有透明底的 PNG 保持原样。白底校徽通过 SVG 裁去外侧纸面，保留徽内白色文字。两届校赛华中科技大学均使用第十四届 PDF 的椭圆版。仓库中的原图不变。
 
 - `board/data/` 存武汉新生赛公开快照与图片，`board/archives/final.enc.json` 是未来可选的加密备份。只有 manifest 指定的公开快照可以进入站点。`board/logos/` 存本场学校校徽。
 - `board/history/<目录名>.json` 存已公开的华农比赛终榜，`board/history/<目录名>/logos/` 存当届 PDF 原始校徽。新增数据必须复核来源、比赛 ID、时间、分组、每题颜色、学校、团队、得分和罚时，再在 `contests.json` 写入文件 SHA-256。原始 PDF、私有导出、未核实的数据不要提交。

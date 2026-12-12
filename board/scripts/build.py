@@ -22,7 +22,7 @@ PACKAGE_URL = "https://registry.npmjs.org/@xcpcio/board-app/-/board-app-0.104.1.
 CDN = f"https://cdn.jsdelivr.net/npm/@xcpcio/board-app@{VERSION}/dist"
 
 
-def build(board, output, package=None, *, public_base=None, logos=None):
+def build(board, output, package=None, *, public_base=None, logos=None, home=None):
     board, output = Path(board), Path(output)
     config = json.loads((board / "config.json").read_text())
     base = public_base or config["base_path"]
@@ -49,6 +49,45 @@ def build(board, output, package=None, *, public_base=None, logos=None):
         refresh(board)
     manifest = json.loads((board / "data/manifest.json").read_text())
     raw = package if isinstance(package, bytes) else (Path(package).read_bytes() if package else download(PACKAGE_URL))
+    render_app(output, raw, base, config["contest_name"] + " · 历史榜单")
+    for variant in ("frozen", "final"):
+        item = manifest.get(variant)
+        if not item:
+            continue
+        source = board / "data" / item["file"]
+        snapshot = source.read_bytes()
+        if digest(snapshot) != item["sha256"]:
+            raise ValueError("Snapshot checksum mismatch")
+        if base != config["base_path"] or logos:
+            # Only the display copy changes. Keep authenticated source_sha256 in Git.
+            value = json.loads(snapshot)
+            prefix = config["base_path"] + "data/assets/"
+            for kind in ("banner", "logo"):
+                image = value["contest"].get(kind)
+                if image and image["url"].startswith(prefix):
+                    image["url"] = base + "data/assets/" + image["url"][len(prefix):]
+            for org in value["contest"].get("organizations", []):
+                url = (logos or {}).get(str(org["id"]))
+                if url:
+                    org["logo"] = {"url": url}
+            snapshot = dumps(value)
+            item["sha256"] = digest(snapshot)
+        target = output / "data" / item["file"]
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(snapshot)
+    if (board / "data/assets").exists():
+        shutil.copytree(board / "data/assets", output / "data/assets")
+    (output / "data/manifest.json").write_bytes(dumps(manifest))
+    (output / "archive.css").write_bytes((board / "web/archive.css").read_bytes())
+    runtime = {"base": base, "home": home or base, "manifest": manifest}
+    (output / "runtime-config.js").write_text("window.BOARD_ARCHIVE="+json.dumps(runtime,ensure_ascii=False)+";\n"+
+                                               (board / "web/runtime.js").read_text())
+    print("Built official XCPCIO archive at", output, "with", [v for v in ("frozen", "final") if manifest.get(v)])
+
+
+def render_app(output, raw, base, title):
+    if not base.startswith("/") or not base.endswith("/") or ".." in base:
+        raise ValueError("Invalid Pages base path")
     if base64.b64encode(hashlib.sha512(raw).digest()).decode() != INTEGRITY:
         raise ValueError("Official XCPCIO package integrity mismatch")
     if output.exists():
@@ -81,44 +120,25 @@ def build(board, output, package=None, *, public_base=None, logos=None):
             for key, value in {"__BASE_URL__": base, "__DATA_HOST__": base + "data/", "__DATA_REGION__": "CN",
                                "__DEFAULT_LANG__": "zh-CN", "__REFETCH_INTERVAL__": 60000}.items():
                 text = text.replace(key, json.dumps(value))
-            text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css?v=3"></head>')
-            text = text.replace("<title>Board - XCPCIO</title>", "<title>"+html.escape(config["contest_name"])+" · 历史榜单</title>")
+            text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css?v=4"></head>')
+            text = text.replace("<title>Board - XCPCIO</title>", "<title>"+html.escape(title)+"</title>")
         path.write_text(text)
-    for variant in ("frozen", "final"):
-        item = manifest.get(variant)
-        if not item:
-            continue
-        source = board / "data" / item["file"]
-        snapshot = source.read_bytes()
-        if digest(snapshot) != item["sha256"]:
-            raise ValueError("Snapshot checksum mismatch")
-        if base != config["base_path"] or logos:
-            # Preserve the archived bytes and the authenticated source_sha256 in Git.
-            # Only images in the build output need the new contest prefix.
-            value = json.loads(snapshot)
-            prefix = config["base_path"] + "data/assets/"
-            for kind in ("banner", "logo"):
-                image = value["contest"].get(kind)
-                if image and image["url"].startswith(prefix):
-                    image["url"] = base + "data/assets/" + image["url"][len(prefix):]
-            for org in value["contest"].get("organizations", []):
-                url = (logos or {}).get(str(org["id"]))
-                if url:
-                    org["logo"] = {"url": url}
-            snapshot = dumps(value)
-            item["sha256"] = digest(snapshot)
-        target = output / "data" / item["file"]
-        target.parent.mkdir(exist_ok=True)
-        target.write_bytes(snapshot)
-    if (board / "data/assets").exists():
-        shutil.copytree(board / "data/assets", output / "data/assets")
-    (output / "data/manifest.json").write_bytes(dumps(manifest))
-    (output / "archive.css").write_bytes((board / "web/archive.css").read_bytes())
-    runtime = {"base": base, "manifest": manifest}
-    (output / "runtime-config.js").write_text("window.BOARD_ARCHIVE="+json.dumps(runtime,ensure_ascii=False)+";\n"+
-                                               (board / "web/runtime.js").read_text())
     (output / ".nojekyll").touch()
-    print("Built official XCPCIO archive at", output, "with", [v for v in ("frozen", "final") if manifest.get(v)])
+
+
+def school_rules(snapshot, slug):
+    stars = {"2025hzaupc": "observers", "2026hzaupc": "guest"}
+    if slug not in stars:
+        return
+    contest = snapshot["contest"]
+    contest["medal"] = {"all": {"gold": 5, "silver": 10, "bronze": 15}}
+    group = contest["group"]
+    old = stars[slug]
+    group["unofficial"] = group.pop(old)
+    if slug == "2025hzaupc":
+        group.update(unofficial="打星选手", participants="正式选手")
+    for team in snapshot["teams"]:
+        team["group"] = ["unofficial" if g == old else g for g in team["group"]]
 
 
 def prepare_history(board, folder, slug, checksum, base):
@@ -134,9 +154,11 @@ def prepare_history(board, folder, slug, checksum, base):
         raise ValueError(f"Incomplete historical snapshot: {slug}")
     if any(k in contest for k in ("banner", "logo")):
         raise ValueError("Historical images must be reviewed and localized first")
+    school_rules(snapshot, slug)
+    raw = dumps(snapshot)
     config = {"base_path": base, "contest_name": contest["contest_name"], "contest_id": slug}
     manifest = {"format": "xcpcio-pages-v1", "contest_id": slug, "frozen": None,
-                "final": {"file": "final.json", "sha256": checksum}}
+                "final": {"file": "final.json", "sha256": digest(raw)}}
     (folder / "data").mkdir(parents=True)
     (folder / "config.json").write_bytes(dumps(config))
     (folder / "data/manifest.json").write_bytes(dumps(manifest))
@@ -144,17 +166,91 @@ def prepare_history(board, folder, slug, checksum, base):
     shutil.copytree(board / "web", folder / "web")
 
 
-def copy_logos(source, destination, prefix):
+def badge(file):
+    """Present the original PDF/DOMjudge asset on a transparent SVG canvas."""
+    # Clip the paper outside each seal, keeping its white lettering intact.
+    # Exceptions are measured against the 100x100 viewBox of the source.
+    bounds = {
+        "CQCST": (49.2, 51.6, 40, 40), "WHPU": (49.2, 49.2, 49, 49),
+        "HUST": (49.7, 51.3, 45.7, 34.7),
+    }
+    if file.parent.parent.name == "2025hzaupc":
+        bounds.update({
+            "CCNU": (49.7, 50.5, 49, 49), "CUG": (50, 50.3, 46, 46),
+            "HZAU": (50.6, 51.3, 44.8, 44.8), "JHUN": (50.3, 49.7, 48.6, 49),
+            "SCMU": (50.3, 49.7, 47.4, 47.4), "WIT": (50.6, 50.5, 49.4, 49.4),
+            "WUST": (49.4, 49.5, 48.3, 48.6),
+        })
+    if file.parent.parent.name == "2026hzaupc":
+        bounds["WUT"] = (50, 50.3, 48.4, 48.6)
+    x, y, rx, ry = bounds.get(file.stem, (50, 50, 49.7, 49.7))
+    shape = f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}"/>'
+    effect = ""
+    if file.stem in {"COI", "DEEPSEEK", "WHXY"}:
+        # Non-round marks. Suppress paper at the edge and on the open field.
+        shape = '<rect x="0.6" y="0.8" width="98.8" height="98.6" rx="2"/>'
+        effect = 'filter="url(#paper)"'
+    data = base64.b64encode(file.read_bytes()).decode()
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    width="200" height="200" viewBox="0 0 100 100">
+  <defs>
+    <filter id="paper" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -1.4 -1.4 -1.4 4.0 0"/>
+    </filter>
+    <clipPath id="field">{shape}</clipPath>
+  </defs>
+  <image width="100" height="100" preserveAspectRatio="none" clip-path="url(#field)" {effect}
+         xlink:href="data:image/{file.suffix[1:]};base64,{data}"/>
+</svg>"""
+
+
+def copy_logos(source, destination, prefix, *, oval=None):
     logos = {}
     for file in sorted(source.glob("*")):
         if not re.fullmatch(r"[A-Za-z0-9_-]+\.(?:png|jpeg|webp)", file.name) or file.is_symlink():
             raise ValueError(f"Unexpected logo: {file.name}")
         if file.stem in logos:
             raise ValueError(f"Duplicate organization: {file.stem}")
-        logos[file.stem] = prefix + file.name
         destination.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(file, destination / file.name)
+        if file.suffix == ".jpeg" or file.stem in {"CQCST", "WHPU", "WUT", "XZYZ"}:
+            name = file.stem + ".svg"
+            original = oval if oval and file.stem == "HUST" else file
+            (destination / name).write_text(badge(original))
+        else:
+            name = file.name
+            shutil.copyfile(file, destination / name)
+        logos[file.stem] = prefix + name
     return logos
+
+
+def build_index(board, staged, root, default, slugs):
+    # Read public output only. In particular, never examine encrypted archives
+    # or add a contest still behind the publication gate.
+    entries = []
+    for slug in slugs:
+        data = staged / slug / "data"
+        if not (data / "manifest.json").exists():
+            continue
+        manifest = json.loads((data / "manifest.json").read_bytes())
+        item = manifest["final"] or manifest["frozen"]
+        contest = json.loads((data / item["file"]).read_bytes())["contest"]
+        config = {k: contest[k] for k in ("contest_name", "start_time", "end_time", "freeze_time", "penalty")}
+        if slug in {"2025hzaupc", "2026hzaupc"}:
+            config["logo"] = next(o["logo"] for o in contest["organizations"] if o["id"] == "HZAU")
+        elif contest.get("logo") or contest.get("banner"):
+            config["logo"] = contest.get("logo") or contest["banner"]
+        year = slug[:4]
+        entries.append({"config": config, "board_link": f"/{year}/{slug}"})
+        # Year pages must survive a direct visit or a reload on GitHub Pages.
+        (staged / year).mkdir(exist_ok=True)
+        shutil.copyfile(staged / "index.html", staged / year / "index.html")
+    index = staged / "data/index"
+    index.mkdir(parents=True, exist_ok=True)
+    (index / "contest_list.json").write_bytes(dumps(entries))
+    settings = {"base": root, "default": default}
+    (staged / "runtime-config.js").write_text(
+        "window.BOARD_INDEX=" + json.dumps(settings) + ";\n" + (board / "web/index.js").read_text())
+    shutil.copyfile(board / "web/index.css", staged / "archive.css")
 
 
 def build_site(board, output, package=None):
@@ -168,20 +264,20 @@ def build_site(board, output, package=None):
         scratch = Path(temp)
         staged = scratch / "site"
         raw = Path(package).read_bytes() if package else download(PACKAGE_URL)
+        render_app(staged, raw, root, "ICPC Series Competition Leaderboard - XCPCIO")
         logos = copy_logos(board / "logos", staged / "logos", root + "logos/")
-        build(board, staged / default, raw, public_base=root + default + "/", logos=logos)
+        build(board, staged / default, raw, public_base=root + default + "/", logos=logos, home=root)
         for slug, checksum in history.items():
             if checksum is None:
                 continue
             folder = scratch / slug
             prepare_history(board, folder, slug, checksum, root + slug + "/")
-            local = copy_logos(board / "history" / slug / "logos", staged / "logos" / slug, root + "logos/" + slug + "/")
-            build(folder, staged / slug, raw, logos=local)
-        (staged / "index.html").write_text(
-            '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>XCPCIO</title>'
-            f'<script>location.replace("./{default}/"+location.search+location.hash)</script>'
-            f'<a href="./{default}/">打开榜单</a></html>')
-        (staged / ".nojekyll").touch()
+            # The 2026 PDF stretched HUST vertically. Both editions use the 2025 oval.
+            oval = board / "history/2025hzaupc/logos/HUST.jpeg" if slug == "2026hzaupc" else None
+            local = copy_logos(board / "history" / slug / "logos", staged / "logos" / slug,
+                               root + "logos/" + slug + "/", oval=oval)
+            build(folder, staged / slug, raw, logos=local, home=root)
+        build_index(board, staged, root, default, [default, *history])
         output.parent.mkdir(parents=True, exist_ok=True)
         if output.exists():
             shutil.rmtree(output)

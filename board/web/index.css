@@ -1,0 +1,15 @@
+/* The Wuhan event mark occupies the middle of the wide school banner. */
+.logo img[src*="/2026whfpc/data/assets/"] {
+  width: 7.5rem;
+  object-fit: cover;
+  object-position: 48% center;
+  mix-blend-mode: multiply;
+}
+.dark .logo img[src*="/2026whfpc/data/assets/"] {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+@media (max-width: 600px) {
+  .logo img[src*="/2026whfpc/data/assets/"] { width: 4.5rem; height: 1.5rem; }
+  .logo + .title { text-wrap: balance; }
+}
