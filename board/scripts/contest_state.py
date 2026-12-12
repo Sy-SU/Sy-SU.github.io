@@ -56,6 +56,19 @@ def apply_school_medals(output):
     ])
 
 
+def apply_statistics_tabs(output):
+    # None of the public snapshots carry a submission language. XCPCIO uses
+    # the same list for rendering tabs and resolving old ?tab=languages URLs.
+    patch_module(output, "TheInput-B_3nExdb.js", [
+        ("[`overview`,`problems`,`submissions`,`languages`,`teams`]",
+         "[`overview`,`problems`,`submissions`,`teams`]"),
+    ])
+    # Per-problem dialogs use the default chart list, outside the tab menu.
+    patch_module(output, "SubmissionCharts-ADnW443I.js", [
+        ("[`verdict`,`language`,`language-verdict`,`time`]", "[`verdict`,`time`]"),
+    ])
+
+
 def apply_submission_time(output):
     # SubmissionsTable is shared with the standings drilldowns. Only its
     # top-level submissions tab opts into a whole-second display.
@@ -99,11 +112,12 @@ def apply_contest_state(output):
     apply_submission_time(output)
     apply_static_navigation(output)
     apply_school_medals(output)
+    apply_statistics_tabs(output)
 
     # All module imports, including Vite's lazy preload map, must resolve to
     # the same release even when an edge still has the upstream bundles cached.
     assets = sorted((output / "assets").glob("*.js"))
-    names = {p.name: p.stem + ".archive4.js" for p in assets}
+    names = {p.name: p.stem + ".archive5.js" for p in assets}
     references = re.compile("|".join(re.escape(name) for name in names))
     for path in [*assets, *output.glob("*.html"), *output.glob("*.js")]:
         text = path.read_text(encoding="utf-8")

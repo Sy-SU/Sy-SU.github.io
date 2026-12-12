@@ -23,6 +23,8 @@
 
 - 两届华农校赛按全场非打星选手的顺序各发 5 金、10 银、15 铜。第十四届的 `observers` 与第十五届的 `guest` 映射到 XCPCIO 原生 `unofficial` 分组。第十四届显示「正式选手」和「打星选手」。分组查看保留同一时间点全场的奖牌归属，打星选手保留总榜名次，无奖牌。
 - 校徽通过 XCPCIO 原生 `organizations[].logo.url` 显示。已有透明底的 PNG 保持原样。白底校徽通过 SVG 裁去外侧纸面，保留徽内白色文字。两届校赛华中科技大学均使用第十四届 PDF 的椭圆版。仓库中的原图不变。
+- 目录将武汉新生赛标志和校徽放在等宽栏内，单场比赛保留完整横幅。两届校赛使用与 [XCPCIO 上海站正式组](https://board.xcpcio.com/icpc/51st/shanghai?group=official) 相同的原生奖牌配色。
+- 三场公开快照都没有编程语言数据。`contest_state.py` 中的 `apply_statistics_tabs` 移除「语言」标签和单题的语言图表，旧的 `?type=statistics&tab=languages` 链接会打开概览。若以后引入有语言数据的比赛，可按场次启用这项统计。
 
 - `board/data/` 存武汉新生赛公开快照与图片，`board/archives/final.enc.json` 是未来可选的加密备份。只有 manifest 指定的公开快照可以进入站点。`board/logos/` 存本场学校校徽。
 - `board/history/<目录名>.json` 存已公开的华农比赛终榜，`board/history/<目录名>/logos/` 存当届 PDF 原始校徽。新增数据必须复核来源、比赛 ID、时间、分组、每题颜色、学校、团队、得分和罚时，再在 `contests.json` 写入文件 SHA-256。原始 PDF、私有导出、未核实的数据不要提交。

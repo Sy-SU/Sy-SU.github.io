@@ -120,7 +120,7 @@ def render_app(output, raw, base, title):
             for key, value in {"__BASE_URL__": base, "__DATA_HOST__": base + "data/", "__DATA_REGION__": "CN",
                                "__DEFAULT_LANG__": "zh-CN", "__REFETCH_INTERVAL__": 60000}.items():
                 text = text.replace(key, json.dumps(value))
-            text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css?v=4"></head>')
+            text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css?v=5"></head>')
             text = text.replace("<title>Board - XCPCIO</title>", "<title>"+html.escape(title)+"</title>")
         path.write_text(text)
     (output / ".nojekyll").touch()

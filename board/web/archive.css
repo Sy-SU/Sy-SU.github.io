@@ -1,3 +1,1 @@
 #app > header.header + main { margin-top: 0; }
-table.standings td.stnd.silver { background-color: #cbd5e1; }
-table.standings td.stnd:is(.gold, .silver, .bronze) { color: #172033; }

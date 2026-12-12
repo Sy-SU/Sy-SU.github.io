@@ -1,15 +1,33 @@
-/* The Wuhan event mark occupies the middle of the wide school banner. */
+/* The wide event mark and the round seals share a single title column. */
+main a .logo.shrink-0 {
+  --mark-height: 1.5rem;
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  box-sizing: content-box;
+  width: calc(3 * var(--mark-height));
+  padding: 0 0.5rem 0 0;
+}
+/* Frame the middle of the school banner without stretching its lettering. */
 .logo img[src*="/2026whfpc/data/assets/"] {
-  width: 7.5rem;
+  width: 100%;
+  height: var(--mark-height);
   object-fit: cover;
-  object-position: 48% center;
+  object-position: center;
   mix-blend-mode: multiply;
 }
 .dark .logo img[src*="/2026whfpc/data/assets/"] {
   filter: invert(1) hue-rotate(180deg);
   mix-blend-mode: screen;
 }
-@media (max-width: 600px) {
-  .logo img[src*="/2026whfpc/data/assets/"] { width: 4.5rem; height: 1.5rem; }
-  .logo + .title { text-wrap: balance; }
+@media (max-width: 1023.98px) {
+  main a .logo.shrink-0 { --mark-height: 1.125rem; }
+  main .logo + .title {
+    padding-right: 0;
+    text-wrap: balance;
+  }
+  /* Leave room for a 16-character contest name next to the shared logo slot. */
+  main .logo + .title .text-2xl {
+    font-size: clamp(1rem, (100vw - 6rem) / 16, 1.125rem);
+  }
 }
