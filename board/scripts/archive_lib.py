@@ -69,14 +69,15 @@ def project(snapshot):
         if name in source:
             image = source[name]
             contest[name] = {"url": image["url"]} if isinstance(image, dict) else image
-    teams = [{k: p[k] for k in ("id", "name", "group", "organization_id") if k in p}
-             for p in snapshot["teams"]]
     submissions = []
     for item in snapshot["submissions"]:
         stamp = numeric(item["timestamp"])
         if not 0 <= stamp < end - start:
             raise ValueError("Submission timestamp falls outside the contest")
         submissions.append({k: item[k] for k in ("id", "team_id", "problem_id", "timestamp", "status")})
+    submitted = {str(s["team_id"]) for s in submissions}
+    teams = [{k: p[k] for k in ("id", "name", "group", "organization_id") if k in p}
+             for p in snapshot["teams"] if str(p["id"]) in submitted]
     return {"contest": contest, "teams": teams, "submissions": submissions}
 
 

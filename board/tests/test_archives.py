@@ -30,6 +30,22 @@ def fixture():
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_frozen_and_encrypted_final_keep_every_team_with_an_attempt(self):
+        snapshot = fixture()
+        snapshot["teams"].extend([{"id": "t2", "name": "After freeze"}, {"id": "idle", "name": "Idle"}])
+        snapshot["submissions"][0]["status"] = "COMPILATION_ERROR"
+        snapshot["submissions"][1]["team_id"] = "t2"
+        frozen = freeze_snapshot(snapshot, CUTOFF)
+        self.assertEqual(frozen["submissions"][1]["status"], "PENDING")
+        key = os.urandom(32)
+        snapshot["contest"]["freeze_time"] = END
+        final, _ = decrypt_archive(encrypt_archive(snapshot, key, {"contest_id": "dj-1"}), key, "dj-1")
+        self.assertEqual(final["submissions"][1]["status"], "ACCEPTED")
+        for board in (frozen, final):
+            self.assertEqual([team["id"] for team in board["teams"]], ["t1", "t2"])
+        snapshot["submissions"] = []
+        self.assertEqual(project(snapshot)["teams"], [])
+
     def test_native_balloon_colors_survive_projection_freeze_and_encryption(self):
         source = fixture()
         source["contest"]["problems"][0]["balloon_color"] = {"background_color": "#FF6600", "color": "#ffffff",

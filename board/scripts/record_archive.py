@@ -32,7 +32,7 @@ class Recorder:
         frozen_path = self.public / "frozen.json"
         if frozen_path.exists():
             preserved = json.loads(frozen_path.read_text())
-            repaired = restore_problem_colors(preserved, value)
+            repaired = restore_problem_colors(project(preserved), value)
             if digest(repaired) != digest(preserved):
                 atomic_write(frozen_path, repaired)
                 self.state["frozen"]["sha256"] = digest(repaired)
