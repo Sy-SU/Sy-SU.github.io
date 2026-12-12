@@ -1,1 +1,9 @@
 #app > header.header + main { margin-top: 0; }
+
+.submission-clock {
+  flex-shrink: 0;
+  min-width: 9ch;
+}
+@media (min-width: 960px) and (max-width: 1000px) {
+  #app table.standings { table-layout: auto; }
+}
