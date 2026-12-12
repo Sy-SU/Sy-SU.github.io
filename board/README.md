@@ -4,23 +4,19 @@
 
 正式数据仅在 **2026-12-12 18:30 之后且源站确认比赛结束** 才能发布。
 此前只显示准备页，不将本地测试或正式比赛数据放进 Pages。
-工作流已安排北京时间 18:35、18:50 两次赛后检查；如果比赛再次延迟结束，会继续保留准备页。
-GitHub 定时任务可能排队，管理员也可在赛后点击 update。
 
-页面默认显示公开的封榜版。服务器会持续保存解榜前的真实公开快照，在源站实际解榜后锁定它；
-解榜结果另用 AES-256-GCM 加密保存。GitHub 仓库和 Pages 在手动发布前都没有解榜明文。
+页面显示最近手动发布的榜单。比赛结束后，仍封榜的快照继续显示 `FROZEN`。
+服务器持续保存公开快照，在源站实际解榜后锁定封榜快照，并用 AES-256-GCM 加密保存解榜结果。
 若最初接入时已经解榜，则封榜版会按原封榜时间还原，并在元数据中标为 reconstructed。
 
 这里的手动发布控制 GitHub Pages；原域名外榜仍按 DOMjudge 的实际解榜状态更新。
 
 ## 日常操作
 
-打开页面上的「更新榜单」，或进入
-[Update archived scoreboard](https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml)，
-点击 **Run workflow**，保持分支 **main**，选择操作：
+在 GitHub Actions 打开工作流，点击 **Run workflow**，选择分支 **main** 和需要的操作。[Update archived scoreboard](https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml)
 
-- **update**：更新封榜版，并备份源站已有的加密解榜归档；不会自动公开解榜版。
-- **publish-final**：解密归档并明确发布解榜版，同时保留原封榜版。公开后可在页面切换两个版本。
+- **update** 更新封榜快照，同时备份源站已有的加密归档。
+- **publish-final** 在 DOMjudge 实际解榜后手动发布最终成绩。部署完成后，原榜单地址直接显示最终成绩，原封榜快照仍可通过 `/board/?version=frozen` 查看。
 
 操作会自动保存数据、构建官网与榜单、部署 Pages。只有仓库写入者可以触发更新。
 浏览器不持有 GitHub Token、DOMjudge 账号或归档密钥。

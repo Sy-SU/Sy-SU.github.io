@@ -5,12 +5,12 @@ import hashlib
 import html
 import io
 import json
-import re
 import shutil
 import tarfile
 from pathlib import Path
 
 from archive_lib import digest, dumps
+from contest_state import apply_contest_state
 from update import BOARD, PublicationPending, download, refresh, require_release_window
 
 VERSION = "0.104.1"
@@ -39,8 +39,7 @@ def build(board, output, package=None):
         (output / "index.html").write_text('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1"><title>历史榜单准备中</title>'
             '<style>body{font:16px/1.8 system-ui,sans-serif;max-width:620px;margin:15vh auto;padding:24px;color:#334155}a{color:#0369a1}</style>'
-            '<h1>历史榜单准备中</h1><p>正式比赛数据将在 12 月 12 日 18:30、确认比赛结束后发布。</p>'
-            '<p>封榜版将公开展示；解榜版由管理员另行手动发布。</p><p><a href="'+html.escape(config["workflow_url"])+ '">管理更新</a></p></html>')
+            '<h1>历史榜单准备中</h1><p>正式比赛数据将在 12 月 12 日 18:30、确认比赛结束后发布。</p></html>')
         print("Built preparation page only; no formal contest data was published.")
         return
     if not (board / "data/manifest.json").exists():
@@ -68,6 +67,7 @@ def build(board, output, package=None):
             target = output / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.extractfile(entry).read())
+    apply_contest_state(output)
     for path in output.rglob("*"):
         if path.suffix not in (".html", ".js", ".css"):
             continue
@@ -80,8 +80,6 @@ def build(board, output, package=None):
                 text = text.replace(key, json.dumps(value))
             text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css"></head>')
             text = text.replace("<title>Board - XCPCIO</title>", "<title>"+html.escape(config["contest_name"])+" · 历史榜单</title>")
-            text = re.sub(r"<body\b[^>]*>", lambda match: match.group(0) +
-                          '<div id="archive-controls" aria-label="榜单版本"></div>', text, count=1)
         path.write_text(text)
     for variant in ("frozen", "final"):
         item = manifest.get(variant)
@@ -97,7 +95,7 @@ def build(board, output, package=None):
         shutil.copytree(board / "data/assets", output / "data/assets")
     (output / "data/manifest.json").write_bytes(dumps(manifest))
     (output / "archive.css").write_bytes((board / "web/archive.css").read_bytes())
-    runtime = {"base": base, "manifest": manifest, "workflow": config["workflow_url"]}
+    runtime = {"base": base, "manifest": manifest}
     (output / "runtime-config.js").write_text("window.BOARD_ARCHIVE="+json.dumps(runtime,ensure_ascii=False)+";\n"+
                                                (board / "web/runtime.js").read_text())
     (output / ".nojekyll").touch()

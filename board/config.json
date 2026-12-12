@@ -5,6 +5,5 @@
   "publish_not_before": "2026-12-12T18:30:00+08:00",
   "state_source": "https://board.codetraining.cn/cds/status.json",
   "archive_source": "https://board.codetraining.cn/board-archive/",
-  "asset_source": "https://board.codetraining.cn",
-  "workflow_url": "https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml"
+  "asset_source": "https://board.codetraining.cn"
 }

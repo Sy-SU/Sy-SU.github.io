@@ -1,19 +1,6 @@
 name: Update archived scoreboard
 
 on:
-  schedule:
-    # Asia/Shanghai 18:35 and 18:50 on this contest date; guarded by year and state.
-    - cron: '35,50 10 12 12 *'
-  push:
-    branches: [main]
-    paths:
-      - 'board/scripts/**'
-      - 'board/web/**'
-      - 'board/tests/**'
-      - 'board/config.json'
-      - 'board/key-check.json'
-      - 'board/requirements.txt'
-      - '.github/workflows/board-update.yml'
   workflow_dispatch:
     inputs:
       action:
@@ -55,11 +42,7 @@ jobs:
           BOARD_ARCHIVE_KEY: ${{ secrets.BOARD_ARCHIVE_KEY }}
           BOARD_KEY_CHECK_RESULT: board/archives/storage-check.json
         run: python board/scripts/check_key.py
-      - name: Check publication time and actual contest end
-        id: window
-        run: python board/scripts/release_window.py >> "$GITHUB_OUTPUT"
       - name: Update selected archive
-        if: steps.window.outputs.ready == 'true'
         env:
           BOARD_ACTION: ${{ inputs.action || 'update' }}
           BOARD_ARCHIVE_KEY: ${{ inputs.action == 'publish-final' && secrets.BOARD_ARCHIVE_KEY || '' }}
