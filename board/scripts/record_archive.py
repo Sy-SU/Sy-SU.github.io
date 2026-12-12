@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from archive_lib import absolute, atomic_write, decode_key, digest, dumps, encrypt_archive, freeze_snapshot, project
+from archive_lib import absolute, atomic_write, decode_key, digest, dumps, encrypt_archive, freeze_snapshot, project, restore_problem_colors
 
 LOG = logging.getLogger("board-archive")
 
@@ -29,6 +29,14 @@ class Recorder:
     def capture(self, source, now=None):
         now = time.time() if now is None else now
         value = project(source)
+        frozen_path = self.public / "frozen.json"
+        if frozen_path.exists():
+            preserved = json.loads(frozen_path.read_text())
+            repaired = restore_problem_colors(preserved, value)
+            if digest(repaired) != digest(preserved):
+                atomic_write(frozen_path, repaired)
+                self.state["frozen"]["sha256"] = digest(repaired)
+                self.state["frozen"]["metadata_updated_at"] = absolute(now)
         contest = value["contest"]
         start, end, source_freeze = (contest[k] for k in ("start_time", "end_time", "freeze_time"))
         thawed = self.freeze_seconds > 0 and source_freeze >= end
@@ -37,7 +45,6 @@ class Recorder:
             raise ValueError("Saved freeze time no longer matches the source contest")
         if not thawed:
             self.state["cutoff"] = cutoff
-        frozen_path = self.public / "frozen.json"
         if (not thawed and not self.state.get("locked")) or not frozen_path.exists():
             frozen = freeze_snapshot(value, cutoff)
             checksum = digest(frozen)
@@ -48,13 +55,15 @@ class Recorder:
         if thawed:
             self.state["locked"] = True
         final_ready = now >= end and (thawed or self.freeze_seconds == 0)
-        if final_ready and digest(value) != self.state.get("final_plaintext_sha256"):
+        if final_ready and (digest(value) != self.state.get("final_plaintext_sha256")
+                            or self.state["frozen"]["sha256"] != self.state.get("final_frozen_sha256")):
             header = {"contest_id": self.contest_id, "captured_at": absolute(now),
                       "frozen_sha256": self.state["frozen"]["sha256"], "contest_end_time": end}
             encrypted = encrypt_archive(value, self.key, header)
             atomic_write(self.private / "final.json", value, 0o600)
             atomic_write(self.public / "final.enc.json", encrypted)
             self.state["final_plaintext_sha256"] = digest(value)
+            self.state["final_frozen_sha256"] = self.state["frozen"]["sha256"]
             self.state["final"] = {"sha256": digest(encrypted), "captured_at": header["captured_at"]}
         manifest = {"format": "xcpcio-archive-source-v1", "contest_id": self.contest_id,
                     "frozen": {**self.state["frozen"], "locked": bool(self.state.get("locked"))},

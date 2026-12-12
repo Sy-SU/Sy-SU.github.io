@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from archive_lib import decrypt_archive, decode_key, digest, dumps, encrypt_archive, freeze_snapshot
+from archive_lib import decrypt_archive, decode_key, digest, dumps, encrypt_archive, freeze_snapshot, project
 from record_archive import Recorder
 
 START = 10000
@@ -30,6 +30,36 @@ def fixture():
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_native_balloon_colors_survive_projection_freeze_and_encryption(self):
+        source = fixture()
+        source["contest"]["problems"][0]["balloon_color"] = {"background_color": "#FF6600", "color": "#ffffff",
+                                                            "private_verdict": "SECRET_BALLOON_FIELD"}
+        expected = {"background_color": "#FF6600", "color": "#ffffff"}
+        self.assertEqual(project(source)["contest"]["problems"][0]["balloon_color"], expected)
+        self.assertEqual(freeze_snapshot(source, CUTOFF)["contest"]["problems"][0]["balloon_color"], expected)
+        key = os.urandom(32)
+        restored, _ = decrypt_archive(encrypt_archive(source, key, {"contest_id": "dj-1"}), key, "dj-1")
+        self.assertEqual(restored["contest"]["problems"][0]["balloon_color"], expected)
+        self.assertNotIn(b"SECRET_BALLOON_FIELD", dumps(restored))
+
+    def test_missing_colors_can_be_repaired_after_thaw_without_replacing_frozen_scores(self):
+        with tempfile.TemporaryDirectory() as folder:
+            key = os.urandom(32)
+            recorder = Recorder(folder, key)
+            recorder.capture(fixture(), now=END - 1)
+            path = Path(folder) / "public/frozen.json"
+            old = json.loads(path.read_text())
+            source = fixture();source["contest"]["freeze_time"] = END
+            source["contest"]["problems"][0]["balloon_color"] = {"background_color": "#FF0000", "color": "#ffffff"}
+            source["submissions"][0]["status"] = "WRONG_ANSWER"
+            recorder.capture(source, now=END + 1)
+            repaired = json.loads(path.read_text())
+            self.assertEqual(repaired["submissions"], old["submissions"])
+            self.assertEqual(repaired["contest"]["problems"][0]["balloon_color"], source["contest"]["problems"][0]["balloon_color"])
+            final, meta = decrypt_archive(json.loads((Path(folder)/"public/final.enc.json").read_text()), key, "dj-1")
+            self.assertEqual(meta["frozen_sha256"], digest(path.read_bytes()))
+            self.assertEqual(final["contest"]["problems"][0]["balloon_color"], source["contest"]["problems"][0]["balloon_color"])
+
     def test_public_directory_remains_readable_under_service_umask(self):
         with tempfile.TemporaryDirectory() as folder:
             previous = os.umask(0o027)

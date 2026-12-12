@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from archive_lib import absolute, atomic_write, decode_key, decrypt_archive, digest, dumps, project
+from archive_lib import absolute, atomic_write, decode_key, decrypt_archive, digest, dumps, project, restore_problem_colors, without_problem_colors
 
 BOARD = Path(__file__).resolve().parents[1]
 
@@ -99,16 +99,27 @@ def refresh(board=BOARD):
             time.sleep(.5)
     path = board / "data/manifest.json"
     previous = json.loads(path.read_text()) if path.exists() else {}
-    if previous.get("final") and previous["frozen"]["source_sha256"] != remote["frozen"]["sha256"]:
-        raise ValueError("Published frozen snapshot changed; review before replacing it")
     frozen = localize_images(json.loads(frozen_raw), board, config)
+    if previous.get("final") and previous["frozen"]["source_sha256"] != remote["frozen"]["sha256"]:
+        existing_frozen = json.loads((board / "data/frozen.json").read_text())
+        if digest(without_problem_colors(existing_frozen)) != digest(without_problem_colors(frozen)):
+            raise ValueError("Published frozen snapshot changed; review before replacing it")
+    published_final = copy.deepcopy(previous.get("final"))
+    if published_final:
+        final_path = board / "data" / published_final["file"]
+        original_final = json.loads(final_path.read_text())
+        repaired_final = restore_problem_colors(original_final, frozen)
+        if digest(repaired_final) != digest(original_final):
+            atomic_write(final_path, repaired_final)
+            published_final["sha256"] = digest(repaired_final)
+            published_final["metadata_updated_at"] = absolute(time.time())
     manifest = {"format": "xcpcio-pages-v1", "contest_id": config["contest_id"], "release_validated": True,
                 "frozen": {"file": "frozen.json", "sha256": digest(frozen),
                            "source_sha256": remote["frozen"]["sha256"],
                            "captured_at": remote["frozen"]["captured_at"],
                            "locked": remote["frozen"]["locked"],
                            "reconstructed": remote["frozen"]["reconstructed"]},
-                "final": previous.get("final")}
+                "final": published_final}
     atomic_write(board / "data/frozen.json", frozen)
     if encrypted_raw is not None:
         atomic_write(board / "archives/final.enc.json", encrypted_raw)

@@ -53,8 +53,13 @@ def project(snapshot):
     start, end, freeze = (numeric(contest[k]) for k in ("start_time", "end_time", "freeze_time"))
     if not start < end or not start <= freeze <= end:
         raise ValueError("Inconsistent contest times")
-    contest["problems"] = [{k: p[k] for k in ("id", "label", "name", "color") if k in p}
-                           for p in source["problems"]]
+    contest["problems"] = []
+    for item in source["problems"]:
+        problem = {k: item[k] for k in ("id", "label", "name", "color") if k in item}
+        if isinstance(item.get("balloon_color"), dict):
+            problem["balloon_color"] = {k: item["balloon_color"][k]
+                                        for k in ("background_color", "color") if k in item["balloon_color"]}
+        contest["problems"].append(problem)
     contest["organizations"] = [{k: p[k] for k in ("id", "name") if k in p}
                                 for p in source.get("organizations", [])]
     contest["options"] = {k: source.get("options", {})[k] for k in
@@ -73,6 +78,24 @@ def project(snapshot):
             raise ValueError("Submission timestamp falls outside the contest")
         submissions.append({k: item[k] for k in ("id", "team_id", "problem_id", "timestamp", "status")})
     return {"contest": contest, "teams": teams, "submissions": submissions}
+
+
+def restore_problem_colors(snapshot, reference):
+    """Backfill missing presentation metadata without replacing archived results."""
+    value = copy.deepcopy(snapshot)
+    colors = {str(p["id"]): p["balloon_color"] for p in project(reference)["contest"]["problems"]
+              if p.get("balloon_color")}
+    for problem in value["contest"]["problems"]:
+        if not problem.get("balloon_color") and str(problem["id"]) in colors:
+            problem["balloon_color"] = copy.deepcopy(colors[str(problem["id"])])
+    return value
+
+
+def without_problem_colors(snapshot):
+    value = copy.deepcopy(snapshot)
+    for problem in value["contest"]["problems"]:
+        problem.pop("balloon_color", None)
+    return value
 
 
 def freeze_snapshot(snapshot, cutoff):

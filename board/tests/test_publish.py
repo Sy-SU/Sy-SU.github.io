@@ -97,6 +97,30 @@ class PublishTests(unittest.TestCase):
                 refresh(board)
             self.assertEqual((board / "data/final.json").read_bytes(), before)
 
+    def test_color_repair_keeps_both_published_versions_scores_unchanged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            board = self.make_board(folder)
+            key = os.urandom(32);source = Path(folder) / "source"
+            recorder = Recorder(source, key)
+            recorder.capture(fixture(), now=END - 1)
+            full = fixture();full["contest"]["freeze_time"] = END
+            recorder.capture(full, now=END + 1)
+            fetch = lambda url,*a:(source/"public"/url.rsplit("/",1)[1]).read_bytes()
+            with patch("update.download", side_effect=fetch):
+                refresh(board)
+            publish_final(board, base64.b64encode(key).decode())
+            previous_final = json.loads((board/"data/final.json").read_text())
+            previous_frozen = json.loads((board/"data/frozen.json").read_text())
+            full["contest"]["problems"][0]["balloon_color"] = {"background_color":"#FF6600","color":"#ffffff"}
+            full["submissions"][1]["status"] = "WRONG_ANSWER"
+            recorder.capture(full, now=END + 2)
+            with patch("update.download", side_effect=fetch):
+                refresh(board)
+            for variant, previous in (("final",previous_final),("frozen",previous_frozen)):
+                current=json.loads((board/"data"/(variant+".json")).read_text())
+                self.assertEqual(current["submissions"],previous["submissions"])
+                self.assertEqual(current["contest"]["problems"][0]["balloon_color"],full["contest"]["problems"][0]["balloon_color"])
+
 
 if __name__ == "__main__":
     unittest.main()
