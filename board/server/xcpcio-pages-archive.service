@@ -1,0 +1,28 @@
+[Unit]
+Description=Frozen and encrypted final archives for XCPCIO Pages
+After=xcpcio-sync.service
+Wants=xcpcio-sync.service
+
+[Service]
+Type=simple
+User=xcpcio-sync
+Group=xcpcio-sync
+StateDirectory=xcpcio-pages-archive
+StateDirectoryMode=0755
+EnvironmentFile=/etc/xcpcio/pages-archive.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -u /opt/xcpcio-pages/record_archive.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/xcpcio-pages-archive
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

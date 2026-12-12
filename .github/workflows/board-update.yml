@@ -1,0 +1,92 @@
+name: Update archived scoreboard
+
+on:
+  schedule:
+    # Asia/Shanghai 18:35 and 18:50 on this contest date; guarded by year and state.
+    - cron: '35,50 10 12 12 *'
+  push:
+    branches: [main]
+    paths:
+      - 'board/scripts/**'
+      - 'board/web/**'
+      - 'board/tests/**'
+      - 'board/config.json'
+      - 'board/key-check.json'
+      - 'board/requirements.txt'
+      - '.github/workflows/board-update.yml'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'update：更新封榜版并备份加密解榜数据；publish-final：公开解榜版'
+        required: true
+        type: choice
+        default: update
+        options: [update, publish-final]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: board-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install archive dependency
+        run: python -m pip install -r board/requirements.txt
+      - name: Test archival and privacy boundaries
+        run: python -m unittest discover -s board/tests -v
+      - name: Validate publisher key without exposing results
+        env:
+          BOARD_ARCHIVE_KEY: ${{ secrets.BOARD_ARCHIVE_KEY }}
+        run: python board/scripts/check_key.py
+      - name: Check publication time and actual contest end
+        id: window
+        run: python board/scripts/release_window.py >> "$GITHUB_OUTPUT"
+      - name: Update selected archive
+        if: steps.window.outputs.ready == 'true'
+        env:
+          BOARD_ACTION: ${{ inputs.action || 'update' }}
+          BOARD_ARCHIVE_KEY: ${{ inputs.action == 'publish-final' && secrets.BOARD_ARCHIVE_KEY || '' }}
+        run: python board/scripts/update.py "$BOARD_ACTION"
+      - name: Save public snapshots and encrypted backup
+        id: commit
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          if test -d board/data; then
+            git add -A -- board/data
+          fi
+          if test -f board/archives/final.enc.json; then
+            git add -- board/archives/final.enc.json
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Update archived scoreboard (${{ inputs.action || 'update' }})"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: update
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      commit_ref: ${{ needs.update.outputs.commit }}

@@ -1,0 +1,10 @@
+{
+  "contest_id": "dj-1",
+  "contest_name": "2026 武汉地区联合程序设计新生赛",
+  "base_path": "/board/",
+  "publish_not_before": "2026-12-12T18:30:00+08:00",
+  "state_source": "https://board.codetraining.cn/cds/status.json",
+  "archive_source": "https://board.codetraining.cn/board-archive/",
+  "asset_source": "https://board.codetraining.cn",
+  "workflow_url": "https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml"
+}
