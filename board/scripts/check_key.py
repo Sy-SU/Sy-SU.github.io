@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from archive_lib import decode_key
@@ -18,3 +19,10 @@ else:
     except Exception:
         raise SystemExit("Publisher key validation failed; no final data was published") from None
     print("Publisher key matches the server archive key.")
+
+if os.environ.get("BOARD_KEY_CHECK_RESULT"):
+    result = Path(os.environ["BOARD_KEY_CHECK_RESULT"])
+    result.parent.mkdir(parents=True, exist_ok=True)
+    result.write_text(json.dumps({"format": "xcpcio-storage-check-v1",
+        "contains_contest_data": False, "key_matched": bool(encoded),
+        "checked_at": datetime.now(timezone.utc).isoformat()}, indent=2))

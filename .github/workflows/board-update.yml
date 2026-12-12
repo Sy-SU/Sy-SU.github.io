@@ -53,6 +53,7 @@ jobs:
       - name: Validate publisher key without exposing results
         env:
           BOARD_ARCHIVE_KEY: ${{ secrets.BOARD_ARCHIVE_KEY }}
+          BOARD_KEY_CHECK_RESULT: board/archives/storage-check.json
         run: python board/scripts/check_key.py
       - name: Check publication time and actual contest end
         id: window
@@ -73,6 +74,9 @@ jobs:
           fi
           if test -f board/archives/final.enc.json; then
             git add -- board/archives/final.enc.json
+          fi
+          if test -f board/archives/storage-check.json; then
+            git add -- board/archives/storage-check.json
           fi
           if ! git diff --cached --quiet; then
             git commit -m "Update archived scoreboard (${{ inputs.action || 'update' }})"
