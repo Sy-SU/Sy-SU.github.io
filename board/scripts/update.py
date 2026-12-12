@@ -76,6 +76,9 @@ def refresh(board=BOARD):
     board = Path(board)
     config = json.loads((board / "config.json").read_text())
     require_release_window(config)
+    if "domjudge_api" in config:
+        from domjudge_archive import refresh_direct
+        return refresh_direct(board, config, localize_images)
     source = config["archive_source"]
     # The recorder publishes atomic files. Retry a hash mismatch if it advances
     # between downloading its manifest and the corresponding snapshot.
@@ -133,6 +136,8 @@ def publish_final(board=BOARD, encoded_key=None):
     key = decode_key(encoded_key if encoded_key is not None else os.environ.get("BOARD_ARCHIVE_KEY", ""))
     config = json.loads((board / "config.json").read_text())
     manifest = json.loads((board / "data/manifest.json").read_text())
+    if "domjudge_api" in config and not manifest["frozen"].get("locked"):
+        raise PublicationPending("DOMjudge 仍在封榜，暂时无法发布最终成绩")
     guard = dict(config)
     if manifest.get("release_validated"):
         guard.pop("state_source", None)

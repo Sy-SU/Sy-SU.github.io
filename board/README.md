@@ -6,16 +6,16 @@
 此前只显示准备页，不将本地测试或正式比赛数据放进 Pages。
 
 页面显示最近手动发布的榜单。比赛结束后，仍封榜的快照继续显示 `FROZEN`。
-服务器持续保存公开快照，在源站实际解榜后锁定封榜快照，并用 AES-256-GCM 加密保存解榜结果。
+GitHub 托管的 runner 直接读取 `https://oj.codetraining.cn/api/v4/contests/dj-1`。每次手动更新保存当前封榜快照。DOMjudge 实际解榜后，工作流保留仓库内最后一份封榜快照，并用 AES-256-GCM 加密保存完整成绩。
 若最初接入时已经解榜，则封榜版会按原封榜时间还原，并在元数据中标为 reconstructed。
 
-这里的手动发布控制 GitHub Pages；原域名外榜仍按 DOMjudge 的实际解榜状态更新。
+GitHub Pages 独立于 ECS。原域名的实时外榜和 CDS 由 ECS 提供。
 
 ## 日常操作
 
 在 GitHub Actions 打开工作流，点击 **Run workflow**，选择分支 **main** 和需要的操作。[Update archived scoreboard](https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml)
 
-- **update** 更新封榜快照，同时备份源站已有的加密归档。
+- **update** 更新封榜快照，并在 DOMjudge 解榜后备份加密成绩。
 - **publish-final** 在 DOMjudge 实际解榜后手动发布最终成绩。部署完成后，原榜单地址直接显示最终成绩，原封榜快照仍可通过 `/board/?version=frozen` 查看。
 
 操作会自动保存数据、构建官网与榜单、部署 Pages。只有仓库写入者可以触发更新。
@@ -23,10 +23,12 @@
 
 ## 一次性配置
 
-仓库 **Settings → Secrets and variables → Actions** 中添加 Repository secret：
-`BOARD_ARCHIVE_KEY`。值须与服务器 `/etc/xcpcio/pages-archive.env` 中的密钥一致。
-本机备份在 `/root/workspace/.board-archive-key`，权限 0600，不提交 Git。
-工作流通过一个不含比赛数据的加密样本验证密钥；不会在日志中输出密钥或解榜内容。
+在仓库 **Settings → Secrets and variables → Actions** 中设置三个 Repository secrets。
+
+- `DOMJUDGE_USERNAME` 和 `DOMJUDGE_PASSWORD` 使用正式比赛的只读 API 账号。该账号需能读取比赛状态、队伍、题目、提交和判题结果。
+- `BOARD_ARCHIVE_KEY` 使用原有归档密钥。释放 ECS 前在自己的密码管理器中保存密钥和 OJ 只读凭据。
+
+修改直连接口代码或归档 workflow 后，GitHub 会试读 DOMjudge 来验证配置。只有手动运行才会提交比赛数据。
 
 ## 数据位置
 
@@ -58,7 +60,3 @@ python board/scripts/build.py --output dist/board
 主页构建继续使用原有 Vite 流程，榜单只写入 `dist/board`。
 只把 `dist/` 上传为 Pages 产物；归档密文、服务配置及私有明文不复制进去。
 源站退役后，只要已有加密归档和图片，就能用密钥从仓库中的备份发布解榜版。
-
-服务器归档服务为 `xcpcio-pages-archive.service`；私有目录为
-`/var/lib/xcpcio-pages-archive/private/`，公开源只提供封榜 JSON 和加密文件。
-这个服务只读现有快照，不新增 DOMjudge 轮询，也不修改比赛状态。
