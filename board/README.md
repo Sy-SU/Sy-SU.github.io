@@ -1,62 +1,36 @@
-# XCPCIO 静态历史榜单
+# XCPCIO 多场静态外榜
 
-地址：<https://sy-su.github.io/board/>。
+三个入口共用官方 `@xcpcio/board-app@0.104.1`。选手打开页面时只读取 GitHub Pages 静态文件。旧地址 [`/board/`](https://sy-su.github.io/board/) 跳转至武汉新生赛，保留提交列表、封榜历史等参数和 URL 片段。
 
-正式数据仅在 **2026-12-12 18:30 之后且源站确认比赛结束** 才能发布。
-此前只显示准备页，不将本地测试或正式比赛数据放进 Pages。
+| 比赛 | 数据与维护 |
+|---|---|
+| [2026 武汉地区联合程序设计新生赛](https://sy-su.github.io/board/2026whfpc/) | DOMjudge `dj-1`。用 Actions 手动拉取和发布 |
+| [华中农业大学第十五届程序设计竞赛](https://sy-su.github.io/board/2026hzaupc/) | [Gym 106456](https://codeforces.com/gym/106456/standings)，91 支队伍，1635 条提交 |
+| [华中农业大学第十四届程序设计竞赛](https://sy-su.github.io/board/2025hzaupc/) | [Gym 105838](https://codeforces.com/gym/105838/standings)，88 支队伍，1572 条提交 |
 
-页面显示最近手动发布的榜单。比赛结束后，仍封榜的快照继续显示 `FROZEN`。
-GitHub 托管的 runner 直接读取 `https://oj.codetraining.cn/api/v4/contests/dj-1`。每次手动更新保存当前封榜快照。DOMjudge 实际解榜后，工作流保留仓库内最后一份封榜快照，并用 AES-256-GCM 加密保存完整成绩。
-若最初接入时已经解榜，则封榜版会按原封榜时间还原，并在元数据中标为 reconstructed。
+## 更新武汉新生赛
 
-GitHub Pages 独立于 ECS。原域名的实时外榜和 CDS 由 ECS 提供。
+打开 [Update archived scoreboard](https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml)，选择 Run workflow 和分支 `main`。仓库 Actions Secrets 需有 `DOMJUDGE_USERNAME`、`DOMJUDGE_PASSWORD` 和 `BOARD_ARCHIVE_KEY`。账号使用正式比赛的只读 API 用户，密钥为 Base64 编码的 32 字节随机值，另做安全备份。仓库、构建产物和日志里都不要存放这些值。
 
-## 日常操作
+- `update` 直接请求 `https://oj.codetraining.cn/api/v4/contests/dj-1` 及关联资源。仅在比赛结束并通过时间检查后刷新公开封榜数据。DOMjudge 实际解榜后锁定原封榜版，保存 AES-256-GCM 加密的最终成绩。此操作不会首次公开最终成绩。
+- `publish-final` 由负责人明确选择。优先刷新数据，校验密钥、比赛 ID、结束时间和对应的封榜哈希，首次公开 `final.json` 后默认显示终榜。[保留的封榜版](https://sy-su.github.io/board/2026whfpc/?version=frozen) 仍可查看。公开的文件会进入 Git 历史。
+- OJ 停机时原有静态榜仍然可用。仅当以前已经成功解榜归档并留有匹配密文时，旧脚本才可能在网络错误时离线发布。没有密文就无法恢复掩盖的判题。`key-check.json` 和 `archives/storage-check.json` 是校验样本和记录，不含成绩。
+- 普通 Pages 部署在清单存在时只构建已有数据。归档 workflow 对特定脚本变更的 push 仅做试读，手动执行才会保存数据和触发对应部署。更新武汉新生赛不会改写华农历史数据。
 
-在 GitHub Actions 打开工作流，点击 **Run workflow**，选择分支 **main** 和需要的操作。[Update archived scoreboard](https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml)
+## 数据与构建
 
-- **update** 更新封榜快照，并在 DOMjudge 解榜后备份加密成绩。
-- **publish-final** 在 DOMjudge 实际解榜后手动发布最终成绩。部署完成后，原榜单地址直接显示最终成绩，原封榜快照仍可通过 `/board/?version=frozen` 查看。
+`board/config.json` 的 `base_path=/board/` 是整个栏目和旧归档的前缀。`board/contests.json` 记录默认目录与审核通过的历史快照 SHA-256。`board/scripts/build.py` 逐场生成独立配置、资源和清单。渲染时只在构建副本中加入校徽 URL、重定位横幅并重算展示文件的哈希，保留原始 `source_sha256` 与密文绑定。校徽通过 XCPCIO 原生 `organizations[].logo.url` 显示。
 
-操作会自动保存数据、构建官网与榜单、部署 Pages。只有仓库写入者可以触发更新。
-浏览器不持有 GitHub Token、DOMjudge 账号或归档密钥。
-
-## 一次性配置
-
-在仓库 **Settings → Secrets and variables → Actions** 中设置三个 Repository secrets。
-
-- `DOMJUDGE_USERNAME` 和 `DOMJUDGE_PASSWORD` 使用正式比赛的只读 API 账号。该账号需能读取比赛状态、队伍、题目、提交和判题结果。
-- `BOARD_ARCHIVE_KEY` 使用原有归档密钥。释放 ECS 前在自己的密码管理器中保存密钥和 OJ 只读凭据。
-
-修改直连接口代码或归档 workflow 后，GitHub 会试读 DOMjudge 来验证配置。只有手动运行才会提交比赛数据。
-
-## 数据位置
-
-- `data/frozen.json`：公开封榜数据。
-- `data/final.json`：只有执行 publish-final 后才创建的公开解榜数据。
-- `data/manifest.json`：两版数据的哈希、保存时间及发布状态。
-- `data/assets/`：横幅等静态图片，随数据提交到仓库，页面不依赖原服务器。
-- `archives/final.enc.json`：尚未发布时也可备份到公开仓库的加密归档；不进入 Pages 产物。
-- `key-check.json`：不含成绩的密钥校验样本。
-- `archives/storage-check.json`：工作流写入测试记录，不含比赛成绩或密钥。
-
-加密归档的密钥不会进入代码、网页或 GitHub 构建产物。持有密钥的人可以解密该归档，
-因此应长期备份密钥。解榜版一旦公开，就不能再保证成绩保密，Git 历史中也会保留公开数据。
-
-## 构建与部署
-
-构建使用固定的官方 `@xcpcio/board-app@0.104.1`，下载后校验 SHA-512；
-所有 JS、CSS、排名引擎和图片都在 `/board/` 下。本页不用反向代理，也不需要 Pages 后端。
+- `board/data/` 存武汉新生赛公开快照与图片，`board/archives/final.enc.json` 是未来可选的加密备份。只有 manifest 指定的公开快照可以进入站点。`board/logos/` 存本场学校校徽。
+- `board/history/<目录名>.json` 存已公开的华农比赛终榜，`board/history/<目录名>/logos/` 存当届 PDF 原始校徽。新增数据必须复核来源、比赛 ID、时间、分组、每题颜色、学校、团队、得分和罚时，再在 `contests.json` 写入文件 SHA-256。原始 PDF、私有导出、未核实的数据不要提交。
+- 华农历史榜按 [Codeforces 公开提交接口](https://codeforces.com/apiHelp/methods#contest.status) 的现场导入选手 `author.ghost=true` 和 `participantId` 归组，使用 `relativeTimeSeconds` 排序，避免混入练习与赛后虚拟参赛。按现场 PDF 校对中文名、学校、气球颜色与校徽。成绩遵循 Codeforces 记录。未区分具体错误类型的 `REJECTED` 原样保留。只纳入有提交者，零过题保留。
+- 武汉新生赛的 `contest_state.py` 前端补丁同样用于历史站点。到点未解榜仍显示 `FROZEN`，仅提交页显示 `HH:MM:SS`，排名表和首过统计使用分钟。升级 XCPCIO 时须重新核对 JS 模块和完整性哈希。
 
 ```bash
-python -m pip install -r board/requirements.txt
-python -m unittest discover -s board/tests -v
-python board/scripts/update.py update
-npm ci
-npm run build
-python board/scripts/build.py --output dist/board
+python3 -m pip install -r board/requirements.txt
+python3 -B -m unittest discover -s board/tests
+python3 -B board/scripts/build.py --output dist/board
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-主页构建继续使用原有 Vite 流程，榜单只写入 `dist/board`。
-只把 `dist/` 上传为 Pages 产物；归档密文、服务配置及私有明文不复制进去。
-源站退役后，只要已有加密归档和图片，就能用密钥从仓库中的备份发布解榜版。
+静态构建可追加 `--package /path/to/board-app-0.104.1.tgz` 使用本地包。完整站点先执行现有首页的 `npm ci`、`npm test` 和 `npm run build`，再构建榜单，仅部署 `dist/`。

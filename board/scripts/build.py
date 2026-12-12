@@ -5,11 +5,14 @@ import hashlib
 import html
 import io
 import json
+import re
 import shutil
 import tarfile
+import tempfile
+import time
 from pathlib import Path
 
-from archive_lib import digest, dumps
+from archive_lib import digest, dumps, project
 from contest_state import apply_contest_state
 from update import BOARD, PublicationPending, download, refresh, require_release_window
 
@@ -19,10 +22,10 @@ PACKAGE_URL = "https://registry.npmjs.org/@xcpcio/board-app/-/board-app-0.104.1.
 CDN = f"https://cdn.jsdelivr.net/npm/@xcpcio/board-app@{VERSION}/dist"
 
 
-def build(board, output, package=None):
+def build(board, output, package=None, *, public_base=None, logos=None):
     board, output = Path(board), Path(output)
     config = json.loads((board / "config.json").read_text())
-    base = config["base_path"]
+    base = public_base or config["base_path"]
     if not base.startswith("/") or not base.endswith("/") or ".." in base:
         raise ValueError("Invalid Pages base path")
     manifest_path = board / "data/manifest.json"
@@ -45,7 +48,7 @@ def build(board, output, package=None):
     if not (board / "data/manifest.json").exists():
         refresh(board)
     manifest = json.loads((board / "data/manifest.json").read_text())
-    raw = Path(package).read_bytes() if package else download(PACKAGE_URL)
+    raw = package if isinstance(package, bytes) else (Path(package).read_bytes() if package else download(PACKAGE_URL))
     if base64.b64encode(hashlib.sha512(raw).digest()).decode() != INTEGRITY:
         raise ValueError("Official XCPCIO package integrity mismatch")
     if output.exists():
@@ -86,11 +89,27 @@ def build(board, output, package=None):
         if not item:
             continue
         source = board / "data" / item["file"]
-        if digest(source.read_bytes()) != item["sha256"]:
+        snapshot = source.read_bytes()
+        if digest(snapshot) != item["sha256"]:
             raise ValueError("Snapshot checksum mismatch")
+        if base != config["base_path"] or logos:
+            # Preserve the archived bytes and the authenticated source_sha256 in Git.
+            # Only images in the build output need the new contest prefix.
+            value = json.loads(snapshot)
+            prefix = config["base_path"] + "data/assets/"
+            for kind in ("banner", "logo"):
+                image = value["contest"].get(kind)
+                if image and image["url"].startswith(prefix):
+                    image["url"] = base + "data/assets/" + image["url"][len(prefix):]
+            for org in value["contest"].get("organizations", []):
+                url = (logos or {}).get(str(org["id"]))
+                if url:
+                    org["logo"] = {"url": url}
+            snapshot = dumps(value)
+            item["sha256"] = digest(snapshot)
         target = output / "data" / item["file"]
         target.parent.mkdir(exist_ok=True)
-        shutil.copyfile(source, target)
+        target.write_bytes(snapshot)
     if (board / "data/assets").exists():
         shutil.copytree(board / "data/assets", output / "data/assets")
     (output / "data/manifest.json").write_bytes(dumps(manifest))
@@ -99,7 +118,74 @@ def build(board, output, package=None):
     (output / "runtime-config.js").write_text("window.BOARD_ARCHIVE="+json.dumps(runtime,ensure_ascii=False)+";\n"+
                                                (board / "web/runtime.js").read_text())
     (output / ".nojekyll").touch()
-    print("Built official XCPCIO archive at", output, "with", "two public versions" if manifest.get("final") else "only the public frozen version")
+    print("Built official XCPCIO archive at", output, "with", [v for v in ("frozen", "final") if manifest.get(v)])
+
+
+def prepare_history(board, folder, slug, checksum, base):
+    """Build from a reviewed public all-in-one file. Never copy raw exports."""
+    raw = (board / "history" / (slug + ".json")).read_bytes()
+    if digest(raw) != checksum:
+        raise ValueError(f"Unreviewed historical snapshot: {slug}")
+    snapshot = json.loads(raw)
+    contest = snapshot["contest"]
+    if project(snapshot) != snapshot or contest["freeze_time"] != contest["end_time"] or contest["end_time"] > time.time():
+        raise ValueError(f"Expected a finished public contest: {slug}")
+    if not snapshot["teams"] or not contest["problems"] or any(s["status"] == "PENDING" for s in snapshot["submissions"]):
+        raise ValueError(f"Incomplete historical snapshot: {slug}")
+    if any(k in contest for k in ("banner", "logo")):
+        raise ValueError("Historical images must be reviewed and localized first")
+    config = {"base_path": base, "contest_name": contest["contest_name"], "contest_id": slug}
+    manifest = {"format": "xcpcio-pages-v1", "contest_id": slug, "frozen": None,
+                "final": {"file": "final.json", "sha256": checksum}}
+    (folder / "data").mkdir(parents=True)
+    (folder / "config.json").write_bytes(dumps(config))
+    (folder / "data/manifest.json").write_bytes(dumps(manifest))
+    (folder / "data/final.json").write_bytes(raw)
+    shutil.copytree(board / "web", folder / "web")
+
+
+def copy_logos(source, destination, prefix):
+    logos = {}
+    for file in sorted(source.glob("*")):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+\.(?:png|jpeg|webp)", file.name) or file.is_symlink():
+            raise ValueError(f"Unexpected logo: {file.name}")
+        if file.stem in logos:
+            raise ValueError(f"Duplicate organization: {file.stem}")
+        logos[file.stem] = prefix + file.name
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, destination / file.name)
+    return logos
+
+
+def build_site(board, output, package=None):
+    board, output = Path(board), Path(output)
+    catalog = json.loads((board / "contests.json").read_text())
+    default, history = catalog["default"], catalog["history"]
+    if default in history or not all(re.fullmatch(r"[0-9]{4}[a-z0-9-]+", x) for x in [default, *history]):
+        raise ValueError("Invalid or duplicate contest directory")
+    root = json.loads((board / "config.json").read_text())["base_path"]
+    with tempfile.TemporaryDirectory(dir=output.parent if output.parent.is_dir() else None) as temp:
+        scratch = Path(temp)
+        staged = scratch / "site"
+        raw = Path(package).read_bytes() if package else download(PACKAGE_URL)
+        logos = copy_logos(board / "logos", staged / "logos", root + "logos/")
+        build(board, staged / default, raw, public_base=root + default + "/", logos=logos)
+        for slug, checksum in history.items():
+            if checksum is None:
+                continue
+            folder = scratch / slug
+            prepare_history(board, folder, slug, checksum, root + slug + "/")
+            local = copy_logos(board / "history" / slug / "logos", staged / "logos" / slug, root + "logos/" + slug + "/")
+            build(folder, staged / slug, raw, logos=local)
+        (staged / "index.html").write_text(
+            '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>XCPCIO</title>'
+            f'<script>location.replace("./{default}/"+location.search+location.hash)</script>'
+            f'<a href="./{default}/">打开榜单</a></html>')
+        (staged / ".nojekyll").touch()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if output.exists():
+            shutil.rmtree(output)
+        shutil.move(str(staged), str(output))
 
 
 def main():
@@ -107,7 +193,7 @@ def main():
     parser.add_argument("--output", type=Path, default=BOARD.parent / "dist/board")
     parser.add_argument("--package", type=Path)
     args = parser.parse_args()
-    build(BOARD, args.output, args.package)
+    build_site(BOARD, args.output, args.package)
 
 
 if __name__ == "__main__":
