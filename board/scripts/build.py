@@ -78,7 +78,7 @@ def build(board, output, package=None):
             for key, value in {"__BASE_URL__": base, "__DATA_HOST__": base + "data/", "__DATA_REGION__": "CN",
                                "__DEFAULT_LANG__": "zh-CN", "__REFETCH_INTERVAL__": 60000}.items():
                 text = text.replace(key, json.dumps(value))
-            text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css"></head>')
+            text = text.replace("</head>", '<link rel="stylesheet" href="'+base+'archive.css?v=3"></head>')
             text = text.replace("<title>Board - XCPCIO</title>", "<title>"+html.escape(config["contest_name"])+" · 历史榜单</title>")
         path.write_text(text)
     for variant in ("frozen", "final"):
