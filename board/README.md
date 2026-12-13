@@ -22,7 +22,7 @@
 
 打开 [Update archived scoreboard](https://github.com/Sy-SU/Sy-SU.github.io/actions/workflows/board-update.yml)，选择 Run workflow 和分支 `main`。仓库 Actions Secrets 需有 `DOMJUDGE_USERNAME`、`DOMJUDGE_PASSWORD` 和 `BOARD_ARCHIVE_KEY`。账号使用正式比赛的只读 API 用户，密钥为 Base64 编码的 32 字节随机值，另做安全备份。仓库、构建产物和日志里都不要存放这些值。
 
-- `update` 直接请求 `https://oj.codetraining.cn/api/v4/contests/dj-1` 及关联资源。仅在比赛结束并通过时间检查后刷新公开封榜数据。DOMjudge 实际解榜后锁定原封榜版，保存 AES-256-GCM 加密的最终成绩。此操作不会首次公开最终成绩。
+- `update` 直接请求 `https://oj.codetraining.cn/api/v4/contests/dj-1` 及关联资源。比赛详情、状态和横幅请求带有 `onlyActive=false`，比赛超过 Deactivate time 后仍可用 API Reader 读取，前提是比赛仍启用且 OJ 在线。仅在比赛结束并通过时间检查后刷新公开封榜数据。DOMjudge 实际解榜后锁定原封榜版，保存 AES-256-GCM 加密的最终成绩。此操作不会首次公开最终成绩。
 - `publish-final` 由负责人明确选择。优先刷新数据，校验密钥、比赛 ID、结束时间和对应的封榜哈希，首次公开 `final.json` 后默认显示终榜。[保留的封榜版](https://sy-su.github.io/board/2026whfpc/?version=frozen) 仍可查看。公开的文件会进入 Git 历史。
 - OJ 停机时原有静态榜仍然可用。仅当以前已经成功解榜归档并留有匹配密文时，旧脚本才可能在网络错误时离线发布。没有密文就无法恢复掩盖的判题。`key-check.json` 和 `archives/storage-check.json` 是校验样本和记录，不含成绩。
 - 普通 Pages 部署在清单存在时只构建已有数据。归档 workflow 对特定脚本变更的 push 仅做试读，手动执行才会保存数据和触发对应部署。更新武汉新生赛不会改写华农历史数据。

@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 COLLECTIONS = ("groups", "teams", "organizations", "problems", "judgement-types")
@@ -180,10 +180,16 @@ class Api:
         self.timeout = float(os.environ.get("REQUEST_TIMEOUT", "15"))
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def fetch(self, path, *, binary=False):
+    def fetch(self, path, *, binary=False, include_inactive=False):
         url = urljoin(self.base + "/", path)
-        if urlsplit(url).netloc != urlsplit(self.base).netloc or not url.startswith(self.base + "/"):
+        parsed = urlsplit(url)
+        if parsed.netloc != urlsplit(self.base).netloc or not url.startswith(self.base + "/"):
             raise ValueError("Refusing to send API credentials outside the configured API")
+        if include_inactive:
+            # DOMjudge's contest controller defaults to active contests, even for API readers.
+            params = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != "onlyActive"]
+            params.append(("onlyActive", "false"))
+            url = parsed._replace(query=urlencode(params)).geturl()
         headers = {"Accept": "image/*" if binary else "application/json", "Cache-Control": "no-cache", "User-Agent": "xcpcio-local-sync/1.0"}
         headers["Authorization"] = self.auth
         try:
@@ -203,4 +209,5 @@ class Api:
 
     def get(self, endpoint=""):
         path = f"contests/{quote(self.cid, safe='')}"
-        return self.fetch(path + ("/" + endpoint if endpoint else ""))
+        return self.fetch(path + ("/" + endpoint if endpoint else ""),
+                          include_inactive=endpoint in ("", "state"))

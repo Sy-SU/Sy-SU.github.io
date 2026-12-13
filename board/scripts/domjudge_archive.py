@@ -12,7 +12,7 @@ def store_banner(board, api, contest):
     banners = contest.get("banner") or []
     if not banners:
         return None
-    raw, mime = api.fetch(banners[0]["href"], binary=True)
+    raw, mime = api.fetch(banners[0]["href"], binary=True, include_inactive=True)
     extension = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[mime]
     checksum = digest(raw)
     relative = f"assets/{checksum[:24]}.{extension}"

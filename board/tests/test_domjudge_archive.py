@@ -10,11 +10,36 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from archive_lib import atomic_write, digest, freeze_snapshot, project
+from domjudge import Api
+from domjudge_archive import store_banner
 from test_archives import CUTOFF, END, fixture
 from update import PublicationPending, publish_final, refresh
 
 
 class DirectArchiveTests(unittest.TestCase):
+    @patch.dict(os.environ, DOMJUDGE_USERNAME="reader", DOMJUDGE_PASSWORD="test")
+    def test_inactive_contest_requests(self):
+        api = Api("https://oj.example/api/v4", "dj-1")
+        root = "https://oj.example/api/v4/contests/dj-1"
+        with tempfile.TemporaryDirectory() as folder, patch.object(api.opener, "open") as send:
+            response = send.return_value.__enter__.return_value
+            response.read.return_value = b"{}"
+            api.get()
+            api.get("state")
+            api.get("judgements")
+            response.headers.get_content_type.return_value = "image/png"
+            banner = {"href": root + "/banner?size=large&onlyActive=true"}
+            store_banner(Path(folder), api, {"banner": [banner]})
+            self.assertEqual([call.args[0].full_url for call in send.call_args_list], [
+                root + "?onlyActive=false",
+                root + "/state?onlyActive=false",
+                root + "/judgements",
+                root + "/banner?size=large&onlyActive=false",
+            ])
+            with self.assertRaisesRegex(ValueError, "outside the configured API"):
+                store_banner(Path(folder), api, {"banner": [{"href": "https://other.example/banner"}]})
+            self.assertEqual(send.call_count, 4)
+
     def test_existing_frozen_archive_survives_migration_and_later_rejudges(self):
         key = base64.b64encode(os.urandom(32)).decode()
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, BOARD_ARCHIVE_KEY=key):
