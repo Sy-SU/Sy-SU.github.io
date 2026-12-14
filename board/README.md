@@ -39,7 +39,7 @@
 - `board/data/` 存武汉新生赛公开快照与图片，`board/archives/final.enc.json` 是未来可选的加密备份。只有 manifest 指定的公开快照可以进入站点。`board/logos/` 存本场学校校徽。
 - `board/history/<目录名>.json` 存已公开的华农比赛终榜，`board/history/<目录名>/logos/` 存当届 PDF 原始校徽。新增数据必须复核来源、比赛 ID、时间、分组、每题颜色、学校、团队、得分和罚时，再在 `contests.json` 写入文件 SHA-256。原始 PDF、私有导出、未核实的数据不要提交。
 - 华农历史榜按 [Codeforces 公开提交接口](https://codeforces.com/apiHelp/methods#contest.status) 的现场导入选手 `author.ghost=true` 和 `participantId` 归组，使用 `relativeTimeSeconds` 排序，避免混入练习与赛后虚拟参赛。按现场 PDF 校对中文名、学校、气球颜色与校徽。成绩遵循 Codeforces 记录。未区分具体错误类型的 `REJECTED` 原样保留。只纳入有提交者，零过题保留。
-- 武汉新生赛的 `contest_state.py` 前端补丁同样用于历史站点。到点未解榜仍显示 `FROZEN`，仅提交页显示 `HH:MM:SS`，排名表和首过统计使用分钟。升级 XCPCIO 时须重新核对 JS 模块和完整性哈希。
+- 武汉新生赛的 `contest_state.py` 前端补丁同样用于历史站点。到点未解榜仍显示 `FROZEN`。提交页、题目和选手弹窗的 Submit Time 列及悬浮提示均按 `HH:MM:SS` 显示，舍去不足一秒的部分。排名表和首过统计仍使用分钟，原始时间戳保留小数供排序和回放使用。升级 XCPCIO 时须重新核对 JS 模块和完整性哈希。
 
 ```bash
 python3 -m pip install -r board/requirements.txt

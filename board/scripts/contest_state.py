@@ -71,24 +71,14 @@ def apply_statistics_tabs(output):
 
 
 def apply_submission_time(output):
-    # SubmissionsTable is shared with the standings drilldowns. Only its
-    # top-level submissions tab opts into a whole-second display.
+    # The submissions tab and the standings dialogs share this table. Only
+    # format the time cell and its tooltip, leaving ranking and replay intact.
     path = output / "assets/Board-CK5r23hm.js"
     code = path.read_text(encoding="utf-8")
-    props = "__name:`SubmissionsTable`,props:{rank:null,submissions:null,"
-    setup = "removeBorder:{type:Boolean},enableFilter:null},setup(e){"
-    tab = 'submissions:h(F).getSubmissions(),"enable-filter":'
+    display = "I(formatElapsedTime(Math.floor(e.timestampToSecond)))"
     edits = [
-        (props, props + "wholeSeconds:{type:Boolean},"),
-        (setup, setup + """
-            function submitTime(row, detail) {
-                if (e.wholeSeconds) return formatElapsedTime(Math.floor(row.timestampToSecond));
-                return detail ? row.timestampDisplayFormatWithMilliSecond : row.timestampDisplayFormatWithSecond;
-            }
-        """),
-        (tab, 'wholeSeconds:true,' + tab),
-        ("I(e.timestampDisplayFormatWithSecond)", "I(submitTime(e,false))"),
-        ("I(e.timestampDisplayFormatWithMilliSecond)", "I(submitTime(e,true))"),
+        ("I(e.timestampDisplayFormatWithSecond)", display),
+        ("I(e.timestampDisplayFormatWithMilliSecond)", display),
     ]
     for before, after in edits:
         if code.count(before) != 1:
@@ -152,7 +142,7 @@ def apply_contest_state(output, *, standings_only=False):
     # All module imports, including Vite's lazy preload map, must resolve to
     # the same release even when an edge still has the upstream bundles cached.
     assets = sorted((output / "assets").glob("*.js"))
-    suffix = ".final1.js" if standings_only else ".archive5.js"
+    suffix = ".final2.js" if standings_only else ".archive6.js"
     names = {p.name: p.stem + suffix for p in assets}
     references = re.compile("|".join(re.escape(name) for name in names))
     for path in [*assets, *output.glob("*.html"), *output.glob("*.js")]:
