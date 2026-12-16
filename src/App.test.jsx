@@ -36,7 +36,13 @@ describe('personal homepage', () => {
       'href',
       'https://space.bilibili.com/85716322',
     );
-    expect(screen.queryByRole('link', { name: 'Scholar' })).not.toBeInTheDocument();
+    const scholar = screen.getByRole('link', { name: 'Scholar' });
+    expect(scholar).toBeVisible();
+    expect(scholar).toHaveAttribute(
+      'href',
+      'https://scholar.google.com/citations?user=pOZe28MAAAAJ&hl=zh-CN',
+    );
+    expect(scholar).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('link', { name: 'CV' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toHaveTextContent('Research');
   });
