@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 BOARD = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BOARD / "scripts"))
-from build import build_site, prepare_history, validate_final_table
-from archive_lib import digest
+from build import build_resolver, build_site, prepare_history, validate_final_table
+from archive_lib import digest, freeze_snapshot
 
 
 class ContestCatalogTests(unittest.TestCase):
@@ -95,6 +95,15 @@ class ContestCatalogTests(unittest.TestCase):
                 build_site(BOARD, output)
             slugs = {"2026whfpc", "2025whfpc", "2024whfpc", "2025hzaupc", "2026hzaupc"}
             self.assertEqual(set(paths), {"/board/"} | {f"/board/{s}/" for s in slugs})
+            self.assertEqual(list(output.glob("*/resolver/index.html")),
+                             [output / "2026whfpc/resolver/index.html"])
+            page = (output / "2026whfpc/resolver/index.html").read_text(encoding="utf-8")
+            self.assertIn("ICPC Software License", page)
+            self.assertNotIn("@@RESOLVER@@", page)
+            replay = json.loads(page.split('id="data">', 1)[1].split('</script>', 1)[0])
+            self.assertEqual((replay["cut"], len(replay["early"])), (108, 189))
+            self.assertEqual((len(replay["manual"]), len(replay["cards"])), (526, 43))
+            self.assertEqual(replay["manual"][-1][0], len(replay["changes"]))
             self.assertNotIn("location.replace", (output / "index.html").read_text())
             index = json.loads((output / "data/index/contest_list.json").read_bytes())
             self.assertEqual({e["board_link"] for e in index}, {f"/{s[:4]}/{s}" for s in slugs})
@@ -118,6 +127,24 @@ class ContestCatalogTests(unittest.TestCase):
             oval = (output / "logos/2025hzaupc/HUST.svg").read_bytes()
             self.assertIn(b"<ellipse", oval)
             self.assertEqual(oval, (output / "logos/2026hzaupc/HUST.svg").read_bytes())
+
+    def test_resolver_skips_contest_without_public_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "2026whfpc").mkdir()
+            build_resolver(BOARD, root, "2026whfpc")
+            self.assertFalse((root / "2026whfpc/resolver").exists())
+
+    def test_whfpc_final_matches_preserved_frozen_board(self):
+        data = BOARD / "data"
+        manifest = json.loads((data / "manifest.json").read_bytes())
+        final = json.loads((data / manifest["final"]["file"]).read_bytes())
+        frozen = json.loads((data / manifest["frozen"]["file"]).read_bytes())
+        self.assertEqual(digest(final), manifest["final"]["sha256"])
+        self.assertEqual(final["contest"]["freeze_time"], final["contest"]["end_time"])
+        self.assertEqual((len(final["teams"]), len(final["submissions"])), (297, 3156))
+        self.assertFalse(any(run["status"] == "PENDING" for run in final["submissions"]))
+        self.assertEqual(freeze_snapshot(final, frozen["contest"]["freeze_time"]), frozen)
 
     def test_path_traversal_fails_before_network_or_writes(self):
         with tempfile.TemporaryDirectory() as tmp:

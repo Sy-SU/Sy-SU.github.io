@@ -317,6 +317,22 @@ def build_index(board, staged, root, default, slugs):
     shutil.copyfile(board / "web/index.css", staged / "archive.css")
 
 
+def build_resolver(board, staged, slug):
+    """Bundle a contest's standalone replay without changing its XCPCIO snapshots."""
+    source = board / "resolvers" / slug
+    contest = staged / slug
+    if not source.is_dir() or not (contest / "data/manifest.json").is_file():
+        return
+    template = (source / "index.template.html").read_text(encoding="utf-8")
+    script = (source / "resolver.js").read_text(encoding="utf-8")
+    # Keep JSON inside the data script even if a future caption contains HTML.
+    replay = (source / "replay.json").read_text(encoding="utf-8").replace("<", r"\u003c")
+    page = template.replace("@@RESOLVER@@", script).replace("@@REPLAY@@", replay)
+    target = contest / "resolver"
+    target.mkdir()
+    (target / "index.html").write_text(page, encoding="utf-8", newline="\n")
+
+
 def build_site(board, output, package=None):
     board, output = Path(board), Path(output)
     catalog = json.loads((board / "contests.json").read_text())
@@ -344,6 +360,8 @@ def build_site(board, output, package=None):
                 local = {**logos, **local}
             build(folder, staged / slug, raw, logos=local, home=root)
         build_index(board, staged, root, default, [default, *history])
+        for slug in [default, *history]:
+            build_resolver(board, staged, slug)
         output.parent.mkdir(parents=True, exist_ok=True)
         if output.exists():
             shutil.rmtree(output)

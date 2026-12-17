@@ -10,6 +10,16 @@
 | [华中农业大学第十四届程序设计竞赛](https://sy-su.github.io/board/2025hzaupc/) | [Gym 105838](https://codeforces.com/gym/105838/standings)，88 支队伍，1572 条提交 |
 | [2024 年"核桃杯"武汉地区 ACM 萌新赛](https://sy-su.github.io/board/2024whfpc/) | [Gym 105434](https://codeforces.com/gym/105434)，361 人、14 题、6500 条现场提交 |
 
+## 2026 武汉新生赛终榜与滚榜
+
+[终榜](https://sy-su.github.io/board/2026whfpc/) 默认展示比赛结束后的成绩。[封榜版](https://sy-su.github.io/board/2026whfpc/?version=frozen) 保留 17:30 的封榜状态。本次终榜来自赛后导出的 DOMjudge 事件流，按提交编号匹配原榜的 3,156 条提交，补全其中 615 条待判结果。297 名参赛者的成绩已与 ICPC Tools 滚榜逐题核对。此处的终榜发布独立于 DOMjudge 服务器的解榜状态。
+
+独立滚榜页位于 `/board/2026whfpc/resolver/`。空格、鼠标左键、↓ 或 → 前进一步，鼠标右键、↑ 或 ← 后退一步。按住键不会连续翻页。刷新后回到封面。Judge Queue 按 2 倍速播放，Honorable Mention 名单按 4 倍速滚动，从第 108 名开始逐步揭榜。
+
+`board/scripts/build.py` 将 `board/resolvers/2026whfpc/` 内的模板、脚本和回放数据合并为单个 `index.html`，可以离线打开。页面使用 [ICPC Tools 2.7.1470](https://github.com/icpctools/icpctools/tree/v2.7.1470) 的图形、动作采样与揭榜顺序，模板内保留 ICPC Software License。
+
+**公开范围**　`replay.json` 已包含选手姓名、学校、封榜后判题结果和奖项，提交到公开仓库即可读取。它独立于外榜的 `publish-final` 流程，更新外榜快照不会更新回放。
+
 ## 两届武汉历史榜
 
 - 2024 年 10 月 19 日 12:00 至 17:10（北京时间）。从 Codeforces 的现场导入记录提取提交，按实际延长的赛程保留最后 184 笔。排除练习、普通虚拟参赛和时间为 99999 秒的占位记录。使用终榜题色和晋级表分组，新生组 200 人、萌新组 160 人、打星组 1 人。
