@@ -57,6 +57,26 @@ def apply_school_medals(output):
     ])
 
 
+def apply_official_first_solves(output):
+    # XCPCIO iterates submissions chronologically up to the current replay time.
+    # Claim a problem before group filtering so changing tabs cannot reassign it.
+    patch_module(output, "rank-CemlLGHo.js", [
+        ("buildRank(){", "buildRank(){const firstOfficial = new Set();"),
+        ("if(a===void 0||this.filterTeamByOrg(a)||o===void 0)return;", """
+            if (!a || !o) return;
+            const team = a, run = n;
+            run.isFirstSolved = !team.isUnofficial && !run.isIgnore && run.isAccepted()
+                && !firstOfficial.has(run.problemId);
+            if (run.isFirstSolved) firstOfficial.add(run.problemId);
+            if (this.filterTeamByOrg(team)) return;
+        """),
+        ("(o.statistics.firstSolveSubmissions.length===0||o.statistics.firstSolveSubmissions"
+         "[o.statistics.firstSolveSubmissions.length-1].timestamp===n.timestamp)"
+         "&&(n.isFirstSolved=!0,e.isFirstSolved=!0,o.statistics.firstSolveSubmissions.push(n))",
+         "n.isFirstSolved&&(e.isFirstSolved=!0,o.statistics.firstSolveSubmissions.push(n))"),
+    ])
+
+
 def apply_statistics_tabs(output):
     # None of the public snapshots carry a submission language. XCPCIO uses
     # the same list for rendering tabs and resolving old ?tab=languages URLs.
@@ -121,7 +141,7 @@ def apply_final_table(output):
     ])
 
 
-def apply_contest_state(output, *, standings_only=False):
+def apply_contest_state(output, *, standings_only=False, official_first_solves_only=False):
     module = output / "assets/TheInput-B_3nExdb.js"
     source = module.read_text(encoding="utf-8")
     original = "t.isSameOrAfter(this.getEndTime())?gi.FINISHED:"
@@ -136,6 +156,8 @@ def apply_contest_state(output, *, standings_only=False):
     apply_static_navigation(output)
     apply_school_medals(output)
     apply_statistics_tabs(output)
+    if official_first_solves_only:
+        apply_official_first_solves(output)
     if standings_only:
         apply_final_table(output)
 
@@ -143,6 +165,8 @@ def apply_contest_state(output, *, standings_only=False):
     # the same release even when an edge still has the upstream bundles cached.
     assets = sorted((output / "assets").glob("*.js"))
     suffix = ".final2.js" if standings_only else ".archive6.js"
+    if official_first_solves_only:
+        suffix = ".official1.js"
     names = {p.name: p.stem + suffix for p in assets}
     references = re.compile("|".join(re.escape(name) for name in names))
     for path in [*assets, *output.glob("*.html"), *output.glob("*.js")]:

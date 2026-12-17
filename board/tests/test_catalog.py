@@ -87,14 +87,18 @@ class ContestCatalogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "board"
             paths = []
+            official_only = []
             def fake_render(dest, package, base, title, **kwargs):
                 paths.append(base)
+                if kwargs.get("official_first_solves_only"):
+                    official_only.append(base)
                 dest.mkdir(parents=True)
                 (dest / "index.html").write_text(title)
             with patch("build.download", return_value=b"offline"), patch("build.render_app", side_effect=fake_render):
                 build_site(BOARD, output)
             slugs = {"2026whfpc", "2025whfpc", "2024whfpc", "2025hzaupc", "2026hzaupc"}
             self.assertEqual(set(paths), {"/board/"} | {f"/board/{s}/" for s in slugs})
+            self.assertEqual(official_only, ["/board/2026whfpc/"])
             self.assertEqual(list(output.glob("*/resolver/index.html")),
                              [output / "2026whfpc/resolver/index.html"])
             page = (output / "2026whfpc/resolver/index.html").read_text(encoding="utf-8")

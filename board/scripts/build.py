@@ -50,7 +50,8 @@ def build(board, output, package=None, *, public_base=None, logos=None, home=Non
     manifest = json.loads((board / "data/manifest.json").read_text())
     raw = package if isinstance(package, bytes) else (Path(package).read_bytes() if package else download(PACKAGE_URL))
     standings_only = config.get("standings_only", False)
-    render_app(output, raw, base, config["contest_name"] + " · 历史榜单", standings_only=standings_only)
+    render_app(output, raw, base, config["contest_name"] + " · 历史榜单", standings_only=standings_only,
+               official_first_solves_only=config.get("official_first_solves_only", False))
     for variant in ("frozen", "final"):
         item = manifest.get(variant)
         if not item:
@@ -90,7 +91,7 @@ def build(board, output, package=None, *, public_base=None, logos=None, home=Non
     print("Built official XCPCIO archive at", output, "with", [v for v in ("frozen", "final") if manifest.get(v)])
 
 
-def render_app(output, raw, base, title, *, standings_only=False):
+def render_app(output, raw, base, title, *, standings_only=False, official_first_solves_only=False):
     if not base.startswith("/") or not base.endswith("/") or ".." in base:
         raise ValueError("Invalid Pages base path")
     if base64.b64encode(hashlib.sha512(raw).digest()).decode() != INTEGRITY:
@@ -114,7 +115,7 @@ def render_app(output, raw, base, title, *, standings_only=False):
             target = output / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.extractfile(entry).read())
-    apply_contest_state(output, standings_only=standings_only)
+    apply_contest_state(output, standings_only=standings_only, official_first_solves_only=official_first_solves_only)
     for path in output.rglob("*"):
         if path.suffix not in (".html", ".js", ".css"):
             continue

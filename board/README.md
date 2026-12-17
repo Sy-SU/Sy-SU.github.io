@@ -14,6 +14,8 @@
 
 [终榜](https://sy-su.github.io/board/2026whfpc/) 默认展示比赛结束后的成绩。[封榜版](https://sy-su.github.io/board/2026whfpc/?version=frozen) 保留 17:30 的封榜状态。本次终榜来自赛后导出的 DOMjudge 事件流，按提交编号匹配原榜的 3,156 条提交，补全其中 615 条待判结果。297 名参赛者的成绩已与 ICPC Tools 滚榜逐题核对。此处的终榜发布独立于 DOMjudge 服务器的解榜状态。
 
+本届外榜的一血与滚榜最快解题奖一致。每题以全场首个通过该题的正式选手为准，切换组别时不重新分配。打星选手正常计分、排名和统计通过次数。回放到正式选手首次通过之前，该题不显示一血。
+
 独立滚榜页位于 `/board/2026whfpc/resolver/`。空格、鼠标左键、↓ 或 → 前进一步，鼠标右键、↑ 或 ← 后退一步。按住键不会连续翻页。刷新后回到封面。Judge Queue 按 2 倍速播放，Honorable Mention 名单按 4 倍速滚动，从第 108 名开始逐步揭榜。
 
 `board/scripts/build.py` 将 `board/resolvers/2026whfpc/` 内的模板、脚本和回放数据合并为单个 `index.html`，可以离线打开。页面使用 [ICPC Tools 2.7.1470](https://github.com/icpctools/icpctools/tree/v2.7.1470) 的图形、动作采样与揭榜顺序，模板内保留 ICPC Software License。

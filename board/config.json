@@ -4,5 +4,6 @@
   "base_path": "/board/",
   "publish_not_before": "2026-12-12T18:30:00+08:00",
   "domjudge_api": "https://oj.codetraining.cn/api/v4",
-  "unofficial_group_ids": ["star"]
+  "unofficial_group_ids": ["star"],
+  "official_first_solves_only": true
 }
