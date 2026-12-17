@@ -72,7 +72,7 @@ export const research = [
     license: { label: 'CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' },
     links: [
       { label: 'OpenReview', href: 'https://openreview.net/forum?id=M3ibqP4C54' },
-      { label: 'PDF', href: 'https://openreview.net/pdf?id=M3ibqP4C54' },
+      { label: 'PDF', href: '/papers/MemTailor.pdf' },
       { label: 'NeurIPS', href: 'https://neurips.cc/virtual/2026/poster/153342' },
     ],
   },

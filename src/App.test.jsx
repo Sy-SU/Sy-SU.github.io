@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
@@ -64,9 +65,9 @@ describe('personal homepage', () => {
     expect(paper.getByRole('link', { name: 'OpenReview' })).toHaveAttribute(
       'href', 'https://openreview.net/forum?id=M3ibqP4C54',
     );
-    expect(paper.getByRole('link', { name: 'PDF' })).toHaveAttribute(
-      'href', 'https://openreview.net/pdf?id=M3ibqP4C54',
-    );
+    const pdf = paper.getByRole('link', { name: 'PDF' });
+    expect(pdf).toHaveAttribute('href', '/papers/MemTailor.pdf');
+    expect(statSync('public' + pdf.pathname).isFile()).toBe(true);
     expect(paper.getByRole('link', { name: 'NeurIPS' })).toHaveAttribute(
       'href', 'https://neurips.cc/virtual/2026/poster/153342',
     );
