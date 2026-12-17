@@ -16,7 +16,9 @@
 
 本届外榜的一血与滚榜最快解题奖一致。每题以全场首个通过该题的正式选手为准，切换组别时不重新分配。打星选手正常计分、排名和统计通过次数。回放到正式选手首次通过之前，该题不显示一血。
 
-独立滚榜页位于 `/board/2026whfpc/resolver/`。空格、鼠标左键、↓ 或 → 前进一步，鼠标右键、↑ 或 ← 后退一步。按住键不会连续翻页。刷新后回到封面。Judge Queue 按 2 倍速播放，Honorable Mention 名单按 4 倍速滚动，从第 108 名开始逐步揭榜。
+在终榜或封榜的[工具](https://sy-su.github.io/board/2026whfpc/?type=utility)页点击「滚榜」，即可在当前标签页打开[独立滚榜页](https://sy-su.github.io/board/2026whfpc/resolver/)。回放从比赛封面开始，浏览器后退可返回原来的榜单视图。数据导出仍在「工具」页。
+
+空格、鼠标左键、↓ 或 → 前进一步，鼠标右键、↑ 或 ← 后退一步。按住键不会连续翻页。刷新后回到封面。Judge Queue 按 2 倍速播放，Honorable Mention 名单按 4 倍速滚动，从第 108 名开始逐步揭榜。
 
 `board/scripts/build.py` 将 `board/resolvers/2026whfpc/` 内的模板、脚本和回放数据合并为单个 `index.html`，可以离线打开。页面使用 [ICPC Tools 2.7.1470](https://github.com/icpctools/icpctools/tree/v2.7.1470) 的图形、动作采样与揭榜顺序，模板内保留 ICPC Software License。
 
