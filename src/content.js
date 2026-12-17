@@ -1,4 +1,5 @@
 import profileImage from '../images/profile-web.jpg';
+import memtailorFigure from '../images/memtailor.png';
 
 export const profile = {
   name: 'Senyang Su',
@@ -30,8 +31,52 @@ export const contactLinks = [
   { id: 'cv', label: 'CV', href: null },
 ];
 
-// Research stays hidden until at least one public item is added.
-export const research = [];
+export const research = [
+  {
+    id: 'memtailor',
+    title:
+      'MemTailor: Hierarchical Memory-Augmented Multi-Expert Learning for Long-Tailed Recognition',
+    venue: 'NeurIPS 2026 · Poster',
+    authors: [
+      {
+        name: 'Yuyang Sun',
+        href: 'https://openreview.net/profile?id=~Yuyang_Sun4',
+        equalContribution: true,
+      },
+      {
+        name: 'Senyang Su',
+        href: 'https://openreview.net/profile?id=~Senyang_Su1',
+        equalContribution: true,
+        highlight: true,
+      },
+      {
+        name: 'Xiaotian Wang',
+        href: 'https://openreview.net/profile?id=~Xiaotian_Wang7',
+      },
+      {
+        name: 'Pengkun Wang',
+        href: 'https://openreview.net/profile?id=~Pengkun_Wang1',
+        corresponding: true,
+      },
+      {
+        name: 'Yang Wang',
+        href: 'https://openreview.net/profile?id=~Yang_Wang32',
+        corresponding: true,
+      },
+    ],
+    summary:
+      'MemTailor gives each expert a hierarchical memory with more space for rare classes. The experts use stored visual features to augment training examples and refine uncertain predictions at test time.',
+    image: memtailorFigure,
+    imageAlt: 'MemTailor architecture with three experts, class-aware memory and multi-scale prediction fusion',
+    figureCaption: 'Figure 1. MemTailor overview',
+    license: { label: 'CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/' },
+    links: [
+      { label: 'OpenReview', href: 'https://openreview.net/forum?id=M3ibqP4C54' },
+      { label: 'PDF', href: 'https://openreview.net/pdf?id=M3ibqP4C54' },
+      { label: 'NeurIPS', href: 'https://neurips.cc/virtual/2026/poster/153342' },
+    ],
+  },
+];
 
 export const education = [
   {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
@@ -18,7 +18,6 @@ describe('personal homepage', () => {
   it('renders public contact links and hides empty interfaces', () => {
     render(<App />);
 
-    expect(screen.queryByRole('heading', { name: 'Research' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute(
       'href',
       'mailto:susenyang@hust.edu.cn',
@@ -44,7 +43,33 @@ describe('personal homepage', () => {
     );
     expect(scholar).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('link', { name: 'CV' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('navigation')).not.toHaveTextContent('Research');
+  });
+
+  it('shows MemTailor with the published author order, credits and official links', () => {
+    render(<App />);
+
+    const section = screen.getByRole('region', { name: 'Publications' });
+    expect(screen.getByRole('link', { name: 'Publications' })).toHaveAttribute(
+      'href', '#' + section.id,
+    );
+    const paper = within(within(section).getByRole('article', { name: /^MemTailor:/ }));
+    expect(paper.getByText('NeurIPS 2026 · Poster')).toBeVisible();
+    expect(paper.getByText('Senyang Su', { selector: 'strong' })).toBeVisible();
+    const authors = paper.getAllByRole('link').filter(link => link.href.includes('/profile?id='));
+    expect(authors.map(link => link.textContent)).toEqual([
+      'Yuyang Sun†', 'Senyang Su†', 'Xiaotian Wang', 'Pengkun Wang*', 'Yang Wang*',
+    ]);
+    expect(paper.getByText('† Equal contribution · * Corresponding authors')).toBeVisible();
+    expect(paper.getByRole('img', { name: /MemTailor architecture/ })).toBeVisible();
+    expect(paper.getByRole('link', { name: 'OpenReview' })).toHaveAttribute(
+      'href', 'https://openreview.net/forum?id=M3ibqP4C54',
+    );
+    expect(paper.getByRole('link', { name: 'PDF' })).toHaveAttribute(
+      'href', 'https://openreview.net/pdf?id=M3ibqP4C54',
+    );
+    expect(paper.getByRole('link', { name: 'NeurIPS' })).toHaveAttribute(
+      'href', 'https://neurips.cc/virtual/2026/poster/153342',
+    );
   });
 
   it('renders the selected project with verified destinations', () => {

@@ -76,6 +76,65 @@ function ContactLinks() {
   );
 }
 
+function Publication({ paper }) {
+  const { authors = [], links = [] } = paper;
+  const credits = [
+    authors.some(author => author.equalContribution) && '† Equal contribution',
+    authors.some(author => author.corresponding) && '* Corresponding authors',
+  ].filter(Boolean);
+
+  return (
+    <article className="research-item" aria-labelledby={paper.id}>
+      {paper.image && (
+        <figure className="research-figure">
+          <a href={paper.image} target="_blank" rel="noreferrer" title="View full-size figure">
+            <img src={paper.image} alt={paper.imageAlt} loading="lazy" />
+          </a>
+          <figcaption>
+            {paper.figureCaption}
+            {paper.license && (
+              <ResourceLink href={paper.license.href}>{paper.license.label}</ResourceLink>
+            )}
+          </figcaption>
+        </figure>
+      )}
+      <div className="research-body">
+        {paper.venue && <p className="research-venue">{paper.venue}</p>}
+        <h3 id={paper.id}>
+          {links[0]?.href ? (
+            <ResourceLink href={links[0].href}>{paper.title}</ResourceLink>
+          ) : paper.title}
+        </h3>
+        {authors.length > 0 && (
+          <p className="research-authors">
+            {authors.map((author, index) => (
+              <span key={author.name}>
+                {index > 0 && ', '}
+                <ResourceLink href={author.href} className="author-link">
+                  {author.highlight ? <strong>{author.name}</strong> : author.name}
+                  {author.equalContribution && <sup>†</sup>}
+                  {author.corresponding && <sup>*</sup>}
+                </ResourceLink>
+              </span>
+            ))}
+          </p>
+        )}
+        {credits.length > 0 && <p className="research-contribution">{credits.join(' · ')}</p>}
+        {paper.summary && <p className="research-summary">{paper.summary}</p>}
+        {links.length > 0 && (
+          <div className="item-links">
+            {links.map(link => (
+              <ResourceLink href={link.href} key={link.label}>
+                {link.label} <ArrowRight size={18} aria-hidden="true" />
+              </ResourceLink>
+            ))}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('');
@@ -84,7 +143,7 @@ export function App() {
 
   const navigation = useMemo(
     () => [
-      ...(research.length > 0 ? [{ label: 'Research', id: 'research' }] : []),
+      ...(research.length > 0 ? [{ label: 'Publications', id: 'research' }] : []),
       ...(education.length > 0 || awards.length > 0
         ? [{ label: 'Background', id: 'background' }]
         : []),
@@ -221,28 +280,11 @@ export function App() {
           >
             <SectionHeading
               number={sectionNumber('research')}
-              title="Research"
+              title="Publications"
               id="research-heading"
             />
             <div className="research-list">
-              {research.map(item => (
-                <article className="research-item" key={item.id ?? item.title}>
-                  {item.category && <p className="eyebrow">{item.category}</p>}
-                  <div>
-                    <h3>{item.title}</h3>
-                    <p>{item.summary}</p>
-                  </div>
-                  {item.links?.length > 0 && (
-                    <div className="item-links">
-                      {item.links.map(link => (
-                        <ResourceLink href={link.href} key={link.label}>
-                          {link.label} <ArrowRight size={18} aria-hidden="true" />
-                        </ResourceLink>
-                      ))}
-                    </div>
-                  )}
-                </article>
-              ))}
+              {research.map(paper => <Publication paper={paper} key={paper.id} />)}
             </div>
           </section>
         )}
