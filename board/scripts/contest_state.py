@@ -31,6 +31,22 @@ def apply_static_navigation(output):
     ])
 
 
+def apply_resolver_link(output):
+    # Leave the export panel in place. A native link loads the standalone page
+    # without carrying the XCPCIO component, filters or snapshot query along.
+    patch_module(output, "Board-CK5r23hm.js", [
+        ("__name:`Utility`,props:{rank:null},setup(e){let t=e,{t:n}=P(),r=o(),i=l(),a=Ne(),s=C().dataSource;"
+         "function c(){s?a.value=`resolver`:i.push(`/resolver/?data-source=${r.path}`)}"
+         "function u(){s?a.value=`balloon`:i.push(`/balloon/?data-source=${r.path}`)}"
+         "function d(){s?a.value=`countdown`:i.push(`/countdown/?data-source=${r.path}`)}",
+         "__name:`Utility`,props:{rank:null},setup(e){let t=e,{t:n}=P();"),
+        ("j(`button`,{btn:``,title:`Countdown`,onClick:d},I(h(n)(`type_menu.countdown`)),1),"
+         "j(`button`,{btn:``,title:`Balloon`,onClick:u},I(h(n)(`type_menu.balloon`)),1),"
+         "j(`button`,{btn:``,title:`Resolver`,onClick:c},I(h(n)(`type_menu.resolver`)),1)",
+         'j("a",{btn:``,title:`Resolver`,href:window.BOARD_ARCHIVE.base+"resolver/"},I(h(n)(`type_menu.resolver`)),1)'),
+    ])
+
+
 def apply_school_medals(output):
     # XCPCIO normally uses the displayed rank for medals. Keep the overall
     # standing, but count only eligible solvers for the HZAU contest quotas.
@@ -141,7 +157,7 @@ def apply_final_table(output):
     ])
 
 
-def apply_contest_state(output, *, standings_only=False, official_first_solves_only=False):
+def apply_contest_state(output, *, standings_only=False, official_first_solves_only=False, standalone_resolver=False):
     module = output / "assets/TheInput-B_3nExdb.js"
     source = module.read_text(encoding="utf-8")
     original = "t.isSameOrAfter(this.getEndTime())?gi.FINISHED:"
@@ -154,6 +170,8 @@ def apply_contest_state(output, *, standings_only=False, official_first_solves_o
 
     apply_submission_time(output)
     apply_static_navigation(output)
+    if standalone_resolver:
+        apply_resolver_link(output)
     apply_school_medals(output)
     apply_statistics_tabs(output)
     if official_first_solves_only:
@@ -167,6 +185,8 @@ def apply_contest_state(output, *, standings_only=False, official_first_solves_o
     suffix = ".final2.js" if standings_only else ".archive6.js"
     if official_first_solves_only:
         suffix = ".official1.js"
+    if standalone_resolver:
+        suffix = ".resolver1.js"
     names = {p.name: p.stem + suffix for p in assets}
     references = re.compile("|".join(re.escape(name) for name in names))
     for path in [*assets, *output.glob("*.html"), *output.glob("*.js")]:

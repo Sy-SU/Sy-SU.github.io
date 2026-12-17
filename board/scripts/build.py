@@ -22,7 +22,7 @@ PACKAGE_URL = "https://registry.npmjs.org/@xcpcio/board-app/-/board-app-0.104.1.
 CDN = f"https://cdn.jsdelivr.net/npm/@xcpcio/board-app@{VERSION}/dist"
 
 
-def build(board, output, package=None, *, public_base=None, logos=None, home=None):
+def build(board, output, package=None, *, public_base=None, logos=None, home=None, standalone_resolver=False):
     board, output = Path(board), Path(output)
     config = json.loads((board / "config.json").read_text())
     base = public_base or config["base_path"]
@@ -51,7 +51,8 @@ def build(board, output, package=None, *, public_base=None, logos=None, home=Non
     raw = package if isinstance(package, bytes) else (Path(package).read_bytes() if package else download(PACKAGE_URL))
     standings_only = config.get("standings_only", False)
     render_app(output, raw, base, config["contest_name"] + " · 历史榜单", standings_only=standings_only,
-               official_first_solves_only=config.get("official_first_solves_only", False))
+               official_first_solves_only=config.get("official_first_solves_only", False),
+               standalone_resolver=standalone_resolver)
     for variant in ("frozen", "final"):
         item = manifest.get(variant)
         if not item:
@@ -91,7 +92,8 @@ def build(board, output, package=None, *, public_base=None, logos=None, home=Non
     print("Built official XCPCIO archive at", output, "with", [v for v in ("frozen", "final") if manifest.get(v)])
 
 
-def render_app(output, raw, base, title, *, standings_only=False, official_first_solves_only=False):
+def render_app(output, raw, base, title, *, standings_only=False, official_first_solves_only=False,
+               standalone_resolver=False):
     if not base.startswith("/") or not base.endswith("/") or ".." in base:
         raise ValueError("Invalid Pages base path")
     if base64.b64encode(hashlib.sha512(raw).digest()).decode() != INTEGRITY:
@@ -115,7 +117,8 @@ def render_app(output, raw, base, title, *, standings_only=False, official_first
             target = output / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.extractfile(entry).read())
-    apply_contest_state(output, standings_only=standings_only, official_first_solves_only=official_first_solves_only)
+    apply_contest_state(output, standings_only=standings_only, official_first_solves_only=official_first_solves_only,
+                        standalone_resolver=standalone_resolver)
     for path in output.rglob("*"):
         if path.suffix not in (".html", ".js", ".css"):
             continue
@@ -340,6 +343,7 @@ def build_site(board, output, package=None):
     default, history = catalog["default"], catalog["history"]
     if default in history or not all(re.fullmatch(r"[0-9]{4}[a-z0-9-]+", x) for x in [default, *history]):
         raise ValueError("Invalid or duplicate contest directory")
+    resolvers = [slug for slug in [default, *history] if (board / "resolvers" / slug).is_dir()]
     root = json.loads((board / "config.json").read_text())["base_path"]
     with tempfile.TemporaryDirectory(dir=output.parent if output.parent.is_dir() else None) as temp:
         scratch = Path(temp)
@@ -347,7 +351,8 @@ def build_site(board, output, package=None):
         raw = Path(package).read_bytes() if package else download(PACKAGE_URL)
         render_app(staged, raw, root, "ICPC Series Competition Leaderboard - XCPCIO")
         logos = copy_logos(board / "logos", staged / "logos", root + "logos/")
-        build(board, staged / default, raw, public_base=root + default + "/", logos=logos, home=root)
+        build(board, staged / default, raw, public_base=root + default + "/", logos=logos, home=root,
+              standalone_resolver=default in resolvers)
         for slug, checksum in history.items():
             if checksum is None:
                 continue
@@ -359,9 +364,9 @@ def build_site(board, output, package=None):
                                root + "logos/" + slug + "/", oval=oval)
             if slug.endswith("whfpc"):
                 local = {**logos, **local}
-            build(folder, staged / slug, raw, logos=local, home=root)
+            build(folder, staged / slug, raw, logos=local, home=root, standalone_resolver=slug in resolvers)
         build_index(board, staged, root, default, [default, *history])
-        for slug in [default, *history]:
+        for slug in resolvers:
             build_resolver(board, staged, slug)
         output.parent.mkdir(parents=True, exist_ok=True)
         if output.exists():
